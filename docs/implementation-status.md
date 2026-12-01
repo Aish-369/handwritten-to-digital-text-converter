@@ -17,7 +17,7 @@ Last updated: 2026-12-01
 - [x] Upload presence, size, and MIME validation.
 - [x] Internal worker bearer token.
 - [x] Export approval and format validation.
-- [ ] Runtime syntax and integration tests.
+- [ ] Runtime syntax and integration tests (CI run pending).
 - [ ] Private durable upload/job storage and lifecycle cleanup.
 - [ ] Harden configuration and deployment boundary.
 
@@ -40,4 +40,4 @@ Last updated: 2026-12-01
 
 ## Important truth-in-status
 
-The worker's export operation currently returns HTTP 501 intentionally. The repository does not yet contain a verified end-to-end OCR demo. CI has been configured but its result must be checked after GitHub runs it. No production deployment has been performed.
+DOCX/PDF generator code is now present. PDF export deliberately returns a configuration error until a licensed Devanagari-capable TTF is supplied via PDF_FONT_PATH. DOCX names a configurable font but does not embed a font file. Generator tests have been added but have not yet been executed. The repository still does not contain a verified end-to-end OCR demo. CI results must be checked after GitHub runs it. No production deployment has been performed.
