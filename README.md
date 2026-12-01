@@ -1,0 +1,52 @@
+# Handwritten to Digital Text Converter
+
+An AI-assisted handwritten-notes conversion system for Marathi, Hindi, English, and mixed Marathi-English handwriting.
+
+## Product goal
+
+Convert handwritten notebook images and PDFs into editable text, then generate searchable A4 PDF and DOCX documents.
+
+The system must preserve the source language and wording. It must not translate, paraphrase, summarize, silently autocorrect, or invent missing words. Uncertain OCR output must be presented for human review before document export.
+
+## Current project status
+
+This repository has been initialized. Application code and verified end-to-end OCR integration have not yet been committed.
+
+The Bodhan AI IndicOCR model is being evaluated and integrated through a Google Colab GPU demo runtime. Colab is a temporary demo compute environment, not a permanent production hosting solution.
+
+## Planned architecture
+
+- **PHP API:** plain/core PHP; no Laravel.
+- **Python OCR worker:** Bodhan AI IndicOCR for layout detection and text recognition.
+- **Human review:** user checks and edits OCR output before approval.
+- **Document generation:** create editable DOCX and searchable A4 PDF from approved text.
+- **Storage:** private upload/output storage; never commit user notes or generated documents.
+
+Only two client-facing API operations are planned:
+1. Submit a document for conversion.
+2. Export user-approved text as PDF/DOCX.
+
+Internal OCR and document-worker interfaces are not public client APIs.
+
+## Supported input and languages
+
+- Handwritten page images and PDFs
+- Marathi, Hindi, English, and mixed Marathi-English
+- Preserve reading order, paragraphs, headings, and lists where detected
+- Flag uncertain text for human correction
+
+## Safety and privacy principles
+
+- Do not commit model weights, access tokens, credentials, private notes, or generated user documents.
+- Keep uploads outside the public web root.
+- Validate file type, file size, and request data on the server.
+- Do not expose the temporary Colab runtime as an unrestricted public service.
+- Do not export until the user has reviewed and approved the recognized text.
+
+## Development
+
+The implementation will be added in small, testable steps. See [Architecture](docs/architecture.md) and [API contract](docs/api-contract.md) for the initial design.
+
+## License
+
+Private project. No open-source license has been selected.
