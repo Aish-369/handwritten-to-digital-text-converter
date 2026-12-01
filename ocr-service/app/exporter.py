@@ -8,7 +8,8 @@ from pathlib import Path
 from typing import Any
 
 from docx import Document
-from docx.shared import Cm, Pt\nfrom docx.oxml.ns import qn
+from docx.shared import Cm, Pt
+from docx.oxml.ns import qn
 
 
 class ExportConfigurationError(RuntimeError):
