@@ -79,3 +79,40 @@ def test_pdf_total_render_pixel_budget_is_enforced(monkeypatch):
     )
     assert response.status_code == 413
     assert "total render pixel budget" in response.json()["detail"]
+
+def test_bodhan_adapter_uses_snapshot_public_layout_api(monkeypatch):
+    from types import SimpleNamespace
+    from PIL import Image
+    from app.bodhan import BodhanIndicOCR
+
+    adapter = BodhanIndicOCR(model_path="/unused")
+    monkeypatch.setattr(adapter, "load", lambda: None)
+
+    calls = {}
+    layout_page = SimpleNamespace(markdown=None)
+
+    class FakeLayout:
+        def detect(self, image_path):
+            from pathlib import Path
+            assert Path(image_path).is_file()
+            calls["layout_path"] = image_path
+            return layout_page
+
+    class FakePipeline:
+        def run(self, image_path, layout):
+            assert layout is layout_page
+            assert image_path == calls["layout_path"]
+            calls["pipeline_called"] = True
+            return SimpleNamespace(markdown="नमस्कार\nThis is a test.")
+
+    adapter._layout_model = FakeLayout()
+    adapter._ocr_pipeline = FakePipeline()
+
+    result = adapter.recognize(Image.new("RGB", (64, 48), "white"))
+
+    assert calls["pipeline_called"] is True
+    assert result["text"] == "नमस्कार\nThis is a test."
+    assert result["review_required"] is True
+    assert result["page_width"] == 64
+    assert result["page_height"] == 48
+
