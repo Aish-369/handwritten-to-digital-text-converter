@@ -36,7 +36,10 @@ function worker_request(string $path, array $fields, ?string $filePath = null, ?
     $validUrl = is_array($parts)
         && in_array($parts['scheme'] ?? '', ['http', 'https'], true)
         && !empty($parts['host'])
-        && !isset($parts['user'], $parts['pass'], $parts['query'], $parts['fragment']);
+        && !isset($parts['user'])
+        && !isset($parts['pass'])
+        && !isset($parts['query'])
+        && !isset($parts['fragment']);
     $host = strtolower((string) ($parts['host'] ?? ''));
     $isLoopback = in_array($host, ['localhost', '127.0.0.1', '[::1]', '::1'], true);
     if ($token === '' || !$validUrl || (($parts['scheme'] ?? '') === 'http' && !$isLoopback)) {
