@@ -1,0 +1,43 @@
+# Implementation status
+
+Last updated: 2026-12-01
+
+## Repository and delivery
+
+- [x] Initial project documentation committed.
+- [x] Isolated implementation branch created: `implementation/phase-1-foundation`.
+- [x] PHP front controller committed with exactly two client routes.
+- [x] Internal Python worker scaffold committed.
+- [x] GitHub Actions CI workflow added.
+- [ ] Merge implementation branch after CI and code review pass.
+
+## PHP API
+
+- [x] Bearer token gate.
+- [x] Upload presence, size, and MIME validation.
+- [x] Internal worker bearer token.
+- [x] Export approval and format validation.
+- [ ] Runtime syntax and integration tests.
+- [ ] Private durable upload/job storage and lifecycle cleanup.
+- [ ] Harden configuration and deployment boundary.
+
+## Python worker
+
+- [x] Internal OCR endpoint and bearer authentication.
+- [x] Image and PDF input validation/page conversion.
+- [x] Lazy Bodhan IndicOCR adapter using the previously tested interfaces.
+- [x] Basic security tests.
+- [ ] Install and test exact model dependencies in a clean Colab runtime.
+- [ ] Execute OCR on verified Marathi, Hindi, English, and mixed samples.
+- [ ] Add bounded concurrency, request/job timeouts, and memory safeguards.
+
+## Export
+
+- [ ] DOCX generation with verified Devanagari font behavior.
+- [ ] Searchable PDF generation with embedded Unicode font.
+- [ ] Secure artifact response/download design within the two-route API constraint.
+- [ ] Test actual output files in office/PDF readers.
+
+## Important truth-in-status
+
+The worker's export operation currently returns HTTP 501 intentionally. The repository does not yet contain a verified end-to-end OCR demo. CI has been configured but its result must be checked after GitHub runs it. No production deployment has been performed.
