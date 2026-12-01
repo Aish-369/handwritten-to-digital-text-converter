@@ -33,9 +33,9 @@ Last updated: 2026-12-01
 
 ## Export
 
-- [ ] DOCX generation with verified Devanagari font behavior.
-- [ ] Searchable PDF generation with embedded Unicode font.
-- [ ] Secure artifact response/download design within the two-route API constraint.
+- [x] DOCX generation code for approved text (font rendering still needs Office verification).
+- [x] Searchable PDF generation code with embedded configured Unicode TTF (font asset/runtime still pending).
+- [x] Artifact response design uses the existing export route and Base64 payloads.
 - [ ] Test actual output files in office/PDF readers.
 
 ## Important truth-in-status
