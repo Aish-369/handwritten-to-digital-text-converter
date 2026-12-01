@@ -16,7 +16,7 @@ The implementation must validate:
 - page count and resource limits
 - safe generated identifiers and private storage paths
 
-The response contract will include a conversion identifier and processing status. Exact response fields will be finalized with the first working PHP/Python integration.
+The current response includes a conversion identifier, `review_required` status, and page-level Markdown text. OCR output is a draft and must be reviewed by a human.
 
 ## 2. Export approved text
 
@@ -25,7 +25,7 @@ The response contract will include a conversion identifier and processing status
 
 **Purpose:** Generate a DOCX and/or searchable A4 PDF from text explicitly reviewed and approved by the user.
 
-The server must not treat raw OCR output as approved text. It must validate the requested output formats and safely generate documents.
+The server must not treat raw OCR output as approved text. It requires `approved: true`, validates `pdf`/`docx` formats and generates A4 outputs. PDF generation requires a configured licensed Devanagari-capable TTF font.
 
 ## Internal interfaces
 
@@ -33,4 +33,4 @@ The Python OCR worker and document-generation worker are internal interfaces, no
 
 ## Status
 
-This document records the intended contract. Routes are not implemented yet; do not treat this design document as evidence of a working API.
+This document records the intended contract. The PHP front controller implements these two public routes. The internal Python worker has separate authenticated endpoints; these are not public client routes. Runtime integration and real model inference still require release verification.
