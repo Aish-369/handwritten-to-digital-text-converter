@@ -60,3 +60,22 @@ def test_pdf_export_requires_explicit_unicode_font(monkeypatch, tmp_path):
 
     with pytest.raises(ExportConfigurationError):
         generate_documents("नमस्कार", ["pdf"])
+
+
+def test_pdf_total_render_pixel_budget_is_enforced(monkeypatch):
+    import fitz
+
+    monkeypatch.setattr("app.main.WORKER_TOKEN", "test-secret")
+    pdf = fitz.open()
+    for _ in range(7):
+        pdf.new_page(width=2000, height=2000)
+    raw = pdf.tobytes()
+    pdf.close()
+    response = client.post(
+        "/internal/ocr",
+        headers={"Authorization": "Bearer test-secret"},
+        data={"original_filename": "large-pages.pdf", "content_type": "application/pdf"},
+        files={"file": ("large-pages.pdf", raw, "application/pdf")},
+    )
+    assert response.status_code == 413
+    assert "total render pixel budget" in response.json()["detail"]
