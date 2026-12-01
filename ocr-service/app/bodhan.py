@@ -8,6 +8,7 @@ from __future__ import annotations
 import importlib.util
 import os
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -104,18 +105,23 @@ class BodhanIndicOCR:
         from idp_types import PageResult
 
         rgb = image.convert("RGB")
-        # Confirmed API in the tested snapshot: layout detection is exposed on backend.detect.
-        blocks = self._layout_model.backend.detect(rgb)
-        page = PageResult(
-            image=image_label,
-            width=rgb.width,
-            height=rgb.height,
-            blocks=blocks,
-        )
-        result = self._ocr_pipeline.run(image_label, page)
-        markdown = getattr(result, "markdown", None)
-        if not isinstance(markdown, str):
-            raise RuntimeError("IndicOCR returned no Markdown text.")
+        # IndicBlockOCR.run expects a real image path as well as the PageResult.
+        # Keep the temporary source private and remove it even if inference fails.
+        with tempfile.TemporaryDirectory(prefix="documind-ocr-") as temp_dir:
+            image_path = Path(temp_dir) / "page.png"
+            rgb.save(image_path, format="PNG")
+            # Confirmed API in the tested snapshot: layout detection is exposed on backend.detect.
+            blocks = self._layout_model.backend.detect(rgb)
+            page = PageResult(
+                image=str(image_path),
+                width=rgb.width,
+                height=rgb.height,
+                blocks=blocks,
+            )
+            result = self._ocr_pipeline.run(str(image_path), page)
+            markdown = getattr(result, "markdown", None)
+            if not isinstance(markdown, str):
+                raise RuntimeError("IndicOCR returned no Markdown text.")
         return {
             "text": markdown,
             "source": "bodhan-ai/indic-ocr",
