@@ -114,12 +114,19 @@ class ExportRequest(BaseModel):
 def export_documents(
     payload: ExportRequest,
     authorization: Annotated[str | None, Header()] = None,
-) -> JSONResponse:
+) -> dict:
     authorize(authorization)
     if payload.approved is not True:
         raise HTTPException(status_code=422, detail="Explicit text approval is required.")
     formats = set(payload.formats)
     if not formats or not formats.issubset({"pdf", "docx"}):
         raise HTTPException(status_code=422, detail="Formats must contain pdf and/or docx.")
-    # Document generators are intentionally added in the next implementation step.
-    raise HTTPException(status_code=501, detail="Document generation is not configured yet.")
+    try:
+        files = generate_documents(payload.text, payload.formats)
+    except ExportConfigurationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Document generation failed ({type(exc).__name__}).") from exc
+    return {"status": "generated", "files": files}
