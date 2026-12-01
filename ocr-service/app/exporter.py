@@ -29,10 +29,7 @@ def _docx_bytes(text: str) -> bytes:
     normal.font.name = os.getenv("DOCX_FONT_NAME", "Noto Sans Devanagari")
     normal.font.size = Pt(11)
     # Word uses this property for complex-script/Devanagari runs.
-    normal._element.rPr.rFonts.set(
-        "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}cs",
-        normal.font.name,
-    )
+    normal._element.get_or_add_rPr().get_or_add_rFonts().set(qn("w:cs"), normal.font.name)
 
     for line in text.splitlines() or [text]:
         document.add_paragraph(line)
