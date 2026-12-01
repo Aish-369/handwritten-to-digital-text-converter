@@ -10,7 +10,7 @@ The system must preserve the source language and wording. It must not translate,
 
 ## Current project status
 
-This repository has been initialized. Application code and verified end-to-end OCR integration have not yet been committed.
+The repository contains a backend foundation: a plain-PHP API front controller, an authenticated internal Python worker, a Bodhan IndicOCR adapter, and PDF/DOCX generation code. The API and worker are not yet verified as a connected end-to-end client demo. Real OCR tests show that output needs human correction, especially for Marathi.
 
 The Bodhan AI IndicOCR model is being evaluated and integrated through a Google Colab GPU demo runtime. Colab is a temporary demo compute environment, not a permanent production hosting solution.
 
