@@ -15,7 +15,7 @@ The model adapter uses the IndicOCR interfaces previously exercised in the proje
 ## Internal operations
 
 - `POST /internal/ocr`: authenticated upload processing.
-- `POST /internal/export`: reserved for approved document export; currently returns 501 until Unicode-safe generators and font assets are verified.
+- `POST /internal/export`: generates DOCX and/or PDF from explicitly approved text. PDF requires a licensed Devanagari-capable TrueType font configured through `PDF_FONT_PATH`; the generated artifact bytes are returned as Base64 in the JSON response.
 - `GET /health`: minimal liveness response; does not report model readiness.
 
 ## Runtime configuration
@@ -27,4 +27,4 @@ See [.env.example](.env.example). Keep the model cache and user documents outsid
 - OCR requires the Bodhan model snapshot and its compatible dependencies.
 - Colab sessions are temporary and are not an always-on hosting service.
 - Confidence values are not fabricated; current responses mark all OCR text for human review.
-- Export is deliberately not enabled until font embedding and generated files can be verified.
+- DOCX and PDF generation code is present, but final Marathi/Hindi rendering must be verified with the chosen office/PDF readers. PDF export refuses to run without the configured Unicode font.
