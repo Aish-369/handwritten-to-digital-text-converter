@@ -131,8 +131,13 @@ function handle_export(): never {
         respond(413, ['error' => ['code' => 'text_too_large', 'message' => 'The approved text exceeds the export limit.']]);
     }
     $formats = $data['formats'] ?? [];
-    if (!is_array($formats) || $formats === [] || count(array_diff($formats, ['pdf', 'docx'])) > 0) {
+    if (!is_array($formats) || $formats === []) {
         respond(422, ['error' => ['code' => 'invalid_formats', 'message' => 'Choose pdf, docx, or both.']]);
+    }
+    foreach ($formats as $format) {
+        if (!is_string($format) || !in_array($format, ['pdf', 'docx'], true)) {
+            respond(422, ['error' => ['code' => 'invalid_formats', 'message' => 'Choose pdf, docx, or both.']]);
+        }
     }
     $result = worker_request('/internal/export', [
         'text' => $data['text'],
