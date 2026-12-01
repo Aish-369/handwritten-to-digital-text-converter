@@ -32,8 +32,15 @@ function require_bearer_token(): void {
 function worker_request(string $path, array $fields, ?string $filePath = null, ?string $fileName = null, ?string $mime = null): array {
     $base = rtrim(env_value('OCR_WORKER_URL', 'http://127.0.0.1:8001'), '/');
     $token = env_value('OCR_WORKER_TOKEN');
-    if ($token === '') {
-        respond(503, ['error' => ['code' => 'worker_not_configured', 'message' => 'The internal OCR worker is not configured.']]);
+    $parts = parse_url($base);
+    $validUrl = is_array($parts)
+        && in_array($parts['scheme'] ?? '', ['http', 'https'], true)
+        && !empty($parts['host'])
+        && !isset($parts['user'], $parts['pass'], $parts['query'], $parts['fragment']);
+    $host = strtolower((string) ($parts['host'] ?? ''));
+    $isLoopback = in_array($host, ['localhost', '127.0.0.1', '[::1]', '::1'], true);
+    if ($token === '' || !$validUrl || (($parts['scheme'] ?? '') === 'http' && !$isLoopback)) {
+        respond(503, ['error' => ['code' => 'worker_not_configured', 'message' => 'Configure a valid HTTPS worker URL (HTTP is allowed only for loopback) and worker token.']]);
     }
 
     $url = $base . $path;
@@ -50,13 +57,13 @@ function worker_request(string $path, array $fields, ?string $filePath = null, ?
         CURLOPT_HTTPHEADER => $headers,
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_CONNECTTIMEOUT => 10,
-        CURLOPT_TIMEOUT => 180,
         CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
         CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
         CURLOPT_FOLLOWLOCATION => false,
     ]);
+    $timeout = max(30, min(600, (int) env_value('WORKER_TIMEOUT_SECONDS', '180')));
+    curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
     $raw = curl_exec($ch);
-    $curlError = curl_error($ch);
     $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
     curl_close($ch);
 
