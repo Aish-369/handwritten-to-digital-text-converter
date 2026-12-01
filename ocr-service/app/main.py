@@ -1,6 +1,7 @@
 """Authenticated internal worker. It is not a client-facing API."""
 from __future__ import annotations
 
+import asyncio
 import hmac
 import io
 import math
@@ -14,6 +15,7 @@ from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import JSONResponse
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 
 from .bodhan import BodhanIndicOCR, OCRNotConfigured
 from .exporter import ExportConfigurationError, generate_documents
@@ -21,11 +23,16 @@ from .exporter import ExportConfigurationError, generate_documents
 MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_MB", "15")) * 1024 * 1024
 MAX_PDF_PAGES = int(os.getenv("MAX_PDF_PAGES", "20"))
 MAX_IMAGE_PIXELS = int(os.getenv("MAX_IMAGE_PIXELS", "30000000"))
+MAX_TOTAL_PDF_PIXELS = int(os.getenv("MAX_TOTAL_PDF_PIXELS", "60000000"))
+OCR_CONCURRENCY = max(1, int(os.getenv("OCR_CONCURRENCY", "1")))
 WORKER_TOKEN = os.getenv("OCR_WORKER_TOKEN", "")
 OUTPUT_DIR = Path(os.getenv("OUTPUT_DIR", "./storage/generated")).resolve()
 
 app = FastAPI(title="Internal OCR Worker", docs_url=None, redoc_url=None, openapi_url=None)
 ocr_engine = BodhanIndicOCR()
+# A single GPU model instance is not assumed to be thread-safe. Default to one
+# inference request at a time; deployments may raise this only after load tests.
+ocr_semaphore = asyncio.Semaphore(OCR_CONCURRENCY)
 
 
 def authorize(authorization: str | None) -> None:
@@ -48,6 +55,7 @@ def _images_from_upload(raw: bytes, filename: str, content_type: str) -> list[Im
     if content_type == "application/pdf" or filename.lower().endswith(".pdf"):
         try:
             pages = []
+            total_pixels = 0
             with fitz.open(stream=raw, filetype="pdf") as document:
                 if document.page_count < 1 or document.page_count > MAX_PDF_PAGES:
                     raise HTTPException(status_code=413, detail="PDF page count exceeds configured limit.")
@@ -56,8 +64,12 @@ def _images_from_upload(raw: bytes, filename: str, content_type: str) -> list[Im
                     estimated_pixels = math.ceil(rect.width * 1.5) * math.ceil(rect.height * 1.5)
                     if estimated_pixels < 1 or estimated_pixels > MAX_IMAGE_PIXELS:
                         raise HTTPException(status_code=413, detail="A PDF page exceeds the configured render pixel limit.")
+                    total_pixels += estimated_pixels
+                    if total_pixels > MAX_TOTAL_PDF_PIXELS:
+                        raise HTTPException(status_code=413, detail="The PDF exceeds the configured total render pixel budget.")
                     pix = page.get_pixmap(matrix=fitz.Matrix(1.5, 1.5), alpha=False)
-                    pages.append(Image.open(io.BytesIO(pix.tobytes("png"))).convert("RGB"))
+                    with Image.open(io.BytesIO(pix.tobytes("png"))) as rendered:
+                        pages.append(rendered.convert("RGB"))
             return pages
         except HTTPException:
             raise
@@ -90,11 +102,12 @@ async def run_ocr(
     images = _images_from_upload(raw, original_filename, content_type)
     pages = []
     try:
-        for index, image in enumerate(images, start=1):
-            pages.append({
-                "page": index,
-                **ocr_engine.recognize(image, image_label=f"page-{index}"),
-            })
+        async with ocr_semaphore:
+            for index, image in enumerate(images, start=1):
+                pages.append({
+                    "page": index,
+                    **await run_in_threadpool(ocr_engine.recognize, image, image_label=f"page-{index}"),
+                })
     except OCRNotConfigured as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
