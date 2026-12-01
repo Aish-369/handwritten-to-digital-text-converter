@@ -17,7 +17,8 @@ Last updated: 2026-12-01
 - [x] Upload presence, size, and MIME validation.
 - [x] Internal worker bearer token.
 - [x] Export approval and format validation.
-- [ ] Runtime syntax and integration tests (CI run pending).
+- [x] PHP syntax check in GitHub Actions CI.
+- [ ] PHP-to-worker integration tests in a deployed-like environment.
 - [ ] Private durable upload/job storage and lifecycle cleanup.
 - [x] Require HTTPS for remote worker URLs; allow HTTP only for loopback and bound worker timeout.
 - [ ] Private durable upload/job storage and lifecycle cleanup remain required before production.
@@ -29,6 +30,7 @@ Last updated: 2026-12-01
 - [x] Lazy Bodhan IndicOCR adapter using the previously tested interfaces.
 - [x] Basic security tests.
 - [ ] Install and test exact model dependencies in a clean Colab runtime.
+- [x] Add reproducible benchmark protocol in `docs/indicocr-benchmark-protocol.md`.
 - [ ] Execute OCR on verified Marathi, Hindi, English, and mixed samples.
 - [x] Serialize GPU OCR inference by default and bound aggregate PDF render pixels.
 - [ ] Add deployment-level request/job deadlines, queueing, and load tests.
@@ -42,4 +44,4 @@ Last updated: 2026-12-01
 
 ## Important truth-in-status
 
-DOCX/PDF generator code is now present. PDF export deliberately returns a configuration error until a licensed Devanagari-capable TTF is supplied via PDF_FONT_PATH. DOCX names a configurable font but does not embed a font file. Generator tests and PDF aggregate-memory regression tests are present; latest GitHub Actions results are not yet visible. No actual Bodhan model inference, multilingual accuracy benchmark, or PHP-to-worker end-to-end test has been verified. The repository still does not contain a verified end-to-end OCR demo. CI results must be checked after GitHub runs it. No production deployment has been performed.
+DOCX/PDF generator code is now present. PDF export deliberately returns a configuration error until a licensed Devanagari-capable TTF is supplied via PDF_FONT_PATH. DOCX names a configurable font but does not embed a font file. GitHub Actions run 46682698387 passed both `php-lint` and `python-tests` jobs, including the current test suite. This does not prove actual PHP-to-worker integration or Bodhan model inference. No actual Bodhan model inference, multilingual accuracy benchmark, or PHP-to-worker end-to-end test has been verified. The repository still does not contain a verified end-to-end OCR demo. CI results must be checked after GitHub runs it. No production deployment has been performed.
