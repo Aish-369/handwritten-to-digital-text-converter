@@ -19,7 +19,6 @@ Last updated: 2026-12-01
 - [x] Export approval and format validation.
 - [x] PHP syntax check in GitHub Actions CI.
 - [ ] PHP-to-worker integration tests in a deployed-like environment.
-- [ ] Private durable upload/job storage and lifecycle cleanup.
 - [x] Require HTTPS for remote worker URLs; allow HTTP only for loopback and bound worker timeout.
 - [ ] Private durable upload/job storage and lifecycle cleanup remain required before production.
 
@@ -45,3 +44,24 @@ Last updated: 2026-12-01
 ## Important truth-in-status
 
 DOCX/PDF generator code is now present. PDF export deliberately returns a configuration error until a licensed Devanagari-capable TTF is supplied via PDF_FONT_PATH. DOCX names a configurable font but does not embed a font file. GitHub Actions run 46682698387 passed both `php-lint` and `python-tests` jobs, including the current test suite. This does not prove actual PHP-to-worker integration or Bodhan model inference. No actual Bodhan model inference, multilingual accuracy benchmark, or PHP-to-worker end-to-end test has been verified. The repository still does not contain a verified end-to-end OCR demo. CI results must be checked after GitHub runs it. No production deployment has been performed.
+
+## Client demo release gate
+
+A client-facing demo is **not yet verified**. Do not present this branch as a working end-to-end product until all checks below pass in one connected environment:
+
+- [ ] Confirm the exact Bodhan snapshot and its dependency/runtime compatibility.
+- [ ] Run real OCR through the internal worker using a client-approved sample; retain the raw output.
+- [ ] Call the PHP `POST /api/convert` route and verify it returns that real worker output.
+- [ ] Edit/review the returned text and explicitly approve it; verify unapproved export is rejected.
+- [ ] Generate DOCX and PDF through PHP `POST /api/export`; verify actual downloaded files open and preserve Marathi/Hindi shaping, paragraphs, and reading order.
+- [ ] Verify the PHP response's Base64 artifact handling in the intended client integration. The current API returns Base64 JSON; it does not itself provide download URLs.
+- [ ] Run integration tests with the PHP API and worker connected; record exact commands, environment versions, and results.
+
+Do not use Colab as a permanent public worker. A Colab runtime is temporary and must not be exposed through an unrestricted tunnel. A demo using Colab is acceptable only as a controlled, temporary technical demonstration with private access and explicit client understanding of its limitations.
+
+## Audit notes
+
+- The current worker health route is liveness-only; it does not prove model readiness.
+- The current automated tests validate worker behavior and DOCX text extraction, but do not run Bodhan inference or the PHP-to-worker path.
+- PDF generation code embeds a configured TTF, but ReportLab TTF embedding alone does not establish correct Indic shaping. Verify with actual Marathi/Hindi sample PDFs in target readers before claiming support.
+- The current implementation is backend-only. No client frontend is included in this scope.
