@@ -1,0 +1,42 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Model weights and caches
+models/
+weights/
+checkpoints/
+.huggingface/
+.cache/
+*.safetensors
+*.pt
+*.pth
+*.onnx
+
+# User uploads and generated files
+storage/*
+!storage/.gitkeep
+uploads/
+generated/
+*.pdf
+*.docx
+
+# Local/runtime files
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+.idea/
+.vscode/
