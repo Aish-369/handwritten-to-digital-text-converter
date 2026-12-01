@@ -12,7 +12,7 @@ def test_health_does_not_require_worker_token():
 
 
 def test_ocr_requires_authentication():
-    response = client.post("/internal/ocr")
+    response = client.post("/internal/ocr", files={"file": ("sample.png", b"not-an-image", "image/png")})
     assert response.status_code in {401, 503}
 
 
