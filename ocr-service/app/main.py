@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hmac
 import io
+import math
 import os
 import secrets
 from pathlib import Path
@@ -46,14 +47,17 @@ def _images_from_upload(raw: bytes, filename: str, content_type: str) -> list[Im
         raise HTTPException(status_code=413, detail="Upload is empty or exceeds configured size limit.")
     if content_type == "application/pdf" or filename.lower().endswith(".pdf"):
         try:
-            document = fitz.open(stream=raw, filetype="pdf")
-            if document.page_count < 1 or document.page_count > MAX_PDF_PAGES:
-                raise HTTPException(status_code=413, detail="PDF page count exceeds configured limit.")
             pages = []
-            for page in document:
-                pix = page.get_pixmap(matrix=fitz.Matrix(1.5, 1.5), alpha=False)
-                pages.append(Image.open(io.BytesIO(pix.tobytes("png"))).convert("RGB"))
-            document.close()
+            with fitz.open(stream=raw, filetype="pdf") as document:
+                if document.page_count < 1 or document.page_count > MAX_PDF_PAGES:
+                    raise HTTPException(status_code=413, detail="PDF page count exceeds configured limit.")
+                for page in document:
+                    rect = page.rect
+                    estimated_pixels = math.ceil(rect.width * 1.5) * math.ceil(rect.height * 1.5)
+                    if estimated_pixels < 1 or estimated_pixels > MAX_IMAGE_PIXELS:
+                        raise HTTPException(status_code=413, detail="A PDF page exceeds the configured render pixel limit.")
+                    pix = page.get_pixmap(matrix=fitz.Matrix(1.5, 1.5), alpha=False)
+                    pages.append(Image.open(io.BytesIO(pix.tobytes("png"))).convert("RGB"))
             return pages
         except HTTPException:
             raise
