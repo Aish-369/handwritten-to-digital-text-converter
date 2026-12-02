@@ -21,14 +21,15 @@ class OCRNotConfigured(RuntimeError):
 
 class BodhanIndicOCR:
     def __init__(self, model_path: str | Path | None = None) -> None:
-        self.model_path = Path(model_path or os.getenv("BODHAN_MODEL_PATH", "")).expanduser()
+        configured_path = model_path if model_path is not None else os.getenv("BODHAN_MODEL_PATH", "").strip()
+        self.model_path = Path(configured_path).expanduser() if configured_path else None
         self._layout_model: Any = None
         self._ocr_pipeline: Any = None
 
     def load(self) -> None:
         if self._ocr_pipeline is not None:
             return
-        if not str(self.model_path) or not self.model_path.is_dir():
+        if self.model_path is None or not self.model_path.is_dir():
             raise OCRNotConfigured("Set BODHAN_MODEL_PATH to the downloaded IndicOCR model snapshot.")
 
         required = [
@@ -103,22 +104,26 @@ class BodhanIndicOCR:
     def recognize(self, image: Image.Image, image_label: str = "page") -> dict[str, Any]:
         self.load()
         rgb = image.convert("RGB")
-        # IndicBlockOCR.run expects a real image path as well as the PageResult.
-        # Keep the temporary source private and remove it even if inference fails.
-        with tempfile.TemporaryDirectory(prefix="documind-ocr-") as temp_dir:
-            image_path = Path(temp_dir) / "page.png"
-            rgb.save(image_path, format="PNG")
-            # The snapshot's public API accepts an image path and returns PageResult.
-            # Pass that layout object directly to the block OCR pipeline.
-            layout = self._layout_model.detect(str(image_path))
-            result = self._ocr_pipeline.run(str(image_path), layout)
-            markdown = getattr(result, "markdown", None)
-            if not isinstance(markdown, str):
-                raise RuntimeError("IndicOCR returned no Markdown text.")
+        width, height = rgb.size
+        try:
+            # IndicBlockOCR.run expects a real image path as well as the PageResult.
+            # Keep the temporary source private and remove it even if inference fails.
+            with tempfile.TemporaryDirectory(prefix="documind-ocr-") as temp_dir:
+                image_path = Path(temp_dir) / "page.png"
+                rgb.save(image_path, format="PNG")
+                # The snapshot's public API accepts an image path and returns PageResult.
+                # Pass that layout object directly to the block OCR pipeline.
+                layout = self._layout_model.detect(str(image_path))
+                result = self._ocr_pipeline.run(str(image_path), layout)
+                markdown = getattr(result, "markdown", None)
+                if not isinstance(markdown, str):
+                    raise RuntimeError("IndicOCR returned no Markdown text.")
+        finally:
+            rgb.close()
         return {
             "text": markdown,
             "source": "bodhan-ai/indic-ocr",
             "review_required": True,
-            "page_width": rgb.width,
-            "page_height": rgb.height,
+            "page_width": width,
+            "page_height": height,
         }

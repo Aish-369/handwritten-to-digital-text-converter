@@ -78,12 +78,12 @@ def _images_from_upload(raw: bytes, filename: str, content_type: str) -> list[Im
     if content_type not in {"image/jpeg", "image/png"}:
         raise HTTPException(status_code=415, detail="Only JPEG, PNG, and PDF inputs are supported.")
     try:
-        image = Image.open(io.BytesIO(raw))
-        image.verify()
-        image = Image.open(io.BytesIO(raw))
-        if image.width * image.height > MAX_IMAGE_PIXELS:
-            raise HTTPException(status_code=413, detail="Image dimensions exceed configured limit.")
-        return [image.convert("RGB")]
+        with Image.open(io.BytesIO(raw)) as probe:
+            probe.verify()
+        with Image.open(io.BytesIO(raw)) as source:
+            if source.width * source.height > MAX_IMAGE_PIXELS:
+                raise HTTPException(status_code=413, detail="Image dimensions exceed configured limit.")
+            return [source.convert("RGB")]
     except HTTPException:
         raise
     except (UnidentifiedImageError, OSError) as exc:
@@ -113,6 +113,11 @@ async def run_ocr(
     except Exception as exc:
         # Avoid returning model internals or uploaded content to the caller.
         raise HTTPException(status_code=500, detail=f"OCR processing failed ({type(exc).__name__}).") from exc
+    finally:
+        # Release decoded page buffers and the request upload on every exit path.
+        for image in images:
+            image.close()
+        await file.close()
     return {
         "conversion_id": secrets.token_urlsafe(18),
         "status": "review_required",

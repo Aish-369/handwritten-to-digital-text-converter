@@ -116,3 +116,31 @@ def test_bodhan_adapter_uses_snapshot_public_layout_api(monkeypatch):
     assert result["page_width"] == 64
     assert result["page_height"] == 48
 
+
+
+def test_bodhan_adapter_requires_an_explicit_model_path(monkeypatch):
+    from app.bodhan import BodhanIndicOCR, OCRNotConfigured
+    import pytest
+
+    monkeypatch.delenv("BODHAN_MODEL_PATH", raising=False)
+    adapter = BodhanIndicOCR()
+    assert adapter.model_path is None
+    with pytest.raises(OCRNotConfigured, match="Set BODHAN_MODEL_PATH"):
+        adapter.load()
+
+
+def test_image_upload_returns_independent_rgb_copy():
+    from io import BytesIO
+    from PIL import Image
+    from app.main import _images_from_upload
+
+    source = Image.new("RGB", (12, 10), "white")
+    buffer = BytesIO()
+    source.save(buffer, format="PNG")
+    source.close()
+
+    images = _images_from_upload(buffer.getvalue(), "sample.png", "image/png")
+    assert len(images) == 1
+    assert images[0].mode == "RGB"
+    assert images[0].size == (12, 10)
+    images[0].close()
