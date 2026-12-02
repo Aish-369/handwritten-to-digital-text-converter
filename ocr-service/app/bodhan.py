@@ -21,14 +21,15 @@ class OCRNotConfigured(RuntimeError):
 
 class BodhanIndicOCR:
     def __init__(self, model_path: str | Path | None = None) -> None:
-        self.model_path = Path(model_path or os.getenv("BODHAN_MODEL_PATH", "")).expanduser()
+        configured_path = model_path if model_path is not None else os.getenv("BODHAN_MODEL_PATH", "").strip()
+        self.model_path = Path(configured_path).expanduser() if configured_path else None
         self._layout_model: Any = None
         self._ocr_pipeline: Any = None
 
     def load(self) -> None:
         if self._ocr_pipeline is not None:
             return
-        if not str(self.model_path) or not self.model_path.is_dir():
+        if self.model_path is None or not self.model_path.is_dir():
             raise OCRNotConfigured("Set BODHAN_MODEL_PATH to the downloaded IndicOCR model snapshot.")
 
         required = [
