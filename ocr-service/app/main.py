@@ -113,6 +113,10 @@ async def run_ocr(
     except Exception as exc:
         # Avoid returning model internals or uploaded content to the caller.
         raise HTTPException(status_code=500, detail=f"OCR processing failed ({type(exc).__name__}).") from exc
+    finally:
+        # Release decoded page buffers promptly, including on partial-page failures.
+        for image in images:
+            image.close()
     return {
         "conversion_id": secrets.token_urlsafe(18),
         "status": "review_required",
