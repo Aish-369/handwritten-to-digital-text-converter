@@ -116,8 +116,29 @@ function handle_convert(): never {
 }
 
 function handle_export(): never {
-    $raw = file_get_contents('php://input');
-    $data = json_decode($raw ?: '', true);
+    // Enforce a small raw-body limit before JSON decoding to bound PHP memory use.
+    $maxBodyBytes = max(1, min(4, (int) env_value('MAX_EXPORT_REQUEST_MB', '2'))) * 1024 * 1024;
+    $contentLength = filter_var($_SERVER['CONTENT_LENGTH'] ?? null, FILTER_VALIDATE_INT);
+    if ($contentLength !== false && $contentLength !== null && $contentLength > $maxBodyBytes) {
+        respond(413, ['error' => ['code' => 'request_too_large', 'message' => 'The export request exceeds the configured request limit.']]);
+    }
+
+    $input = fopen('php://input', 'rb');
+    if ($input === false) {
+        respond(400, ['error' => ['code' => 'invalid_json', 'message' => 'The request body could not be read.']]);
+    }
+    try {
+        $raw = stream_get_contents($input, $maxBodyBytes + 1);
+    } finally {
+        fclose($input);
+    }
+    if ($raw === false) {
+        respond(400, ['error' => ['code' => 'invalid_json', 'message' => 'The request body could not be read.']]);
+    }
+    if (strlen($raw) > $maxBodyBytes) {
+        respond(413, ['error' => ['code' => 'request_too_large', 'message' => 'The export request exceeds the configured request limit.']]);
+    }
+    $data = json_decode($raw, true);
     if (!is_array($data)) {
         respond(400, ['error' => ['code' => 'invalid_json', 'message' => 'Send a valid JSON request body.']]);
     }
