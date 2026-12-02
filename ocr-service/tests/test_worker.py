@@ -116,3 +116,14 @@ def test_bodhan_adapter_uses_snapshot_public_layout_api(monkeypatch):
     assert result["page_width"] == 64
     assert result["page_height"] == 48
 
+
+
+def test_bodhan_adapter_requires_an_explicit_model_path(monkeypatch):
+    from app.bodhan import BodhanIndicOCR, OCRNotConfigured
+    import pytest
+
+    monkeypatch.delenv("BODHAN_MODEL_PATH", raising=False)
+    adapter = BodhanIndicOCR()
+    assert adapter.model_path is None
+    with pytest.raises(OCRNotConfigured, match="Set BODHAN_MODEL_PATH"):
+        adapter.load()
