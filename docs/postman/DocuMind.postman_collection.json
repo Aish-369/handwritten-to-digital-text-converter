@@ -1,0 +1,179 @@
+{
+  "info": {
+    "name": "DocuMind API",
+    "description": "Two client-facing APIs. OCR output is a draft and must be reviewed before export. Set apiToken and select a local image/PDF for the convert request.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "apiToken",
+      "value": "REPLACE_WITH_API_ACCESS_TOKEN"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Convert handwritten image or PDF",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{apiToken}}"
+          }
+        ],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": ""
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/convert",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "convert"
+          ]
+        },
+        "description": "Choose a JPEG, PNG, or PDF file in the file field. Expected success: 200 with data.status=review_required and page text. OCR output is not approved."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Request is accepted or returns a documented API error', function () {",
+              "  pm.expect([200, 400, 401, 413, 415, 502, 503]).to.include(pm.response.code);",
+              "});",
+              "if (pm.response.code === 200) {",
+              "  const body = pm.response.json();",
+              "  pm.test('OCR requires human review', function () {",
+              "    pm.expect(body.data.review_required).to.eql(true);",
+              "    pm.expect(body.data.status).to.eql('review_required');",
+              "    pm.expect(body.data.pages).to.be.an('array').that.is.not.empty;",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Export approved text as PDF and DOCX",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{apiToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"Replace this sample with text you have reviewed and corrected.\",\n  \"formats\": [\n    \"pdf\",\n    \"docx\"\n  ],\n  \"approved\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/export",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "export"
+          ]
+        },
+        "description": "Replace sample text with the human-corrected OCR output. Set approved=true only after review. PDF requires a configured Devanagari-capable TTF font via PDF_FONT_PATH."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Request returns success or a documented API error', function () {",
+              "  pm.expect([200, 401, 422, 502, 503]).to.include(pm.response.code);",
+              "});",
+              "if (pm.response.code === 200) {",
+              "  const body = pm.response.json();",
+              "  pm.test('Documents were generated', function () {",
+              "    pm.expect(body.data.status).to.eql('generated');",
+              "    pm.expect(body.data.files).to.be.an('object');",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Export without approval (must be rejected)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{apiToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"Unreviewed OCR output\",\n  \"formats\": [\n    \"docx\"\n  ],\n  \"approved\": false\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/export",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "export"
+          ]
+        },
+        "description": "Security check: expected HTTP 422 approval_required."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Unapproved text is rejected', function () {",
+              "  pm.response.to.have.status(422);",
+              "  pm.expect(pm.response.json().error.code).to.eql('approval_required');",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
