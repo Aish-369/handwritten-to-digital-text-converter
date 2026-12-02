@@ -98,16 +98,20 @@ async def run_ocr(
     content_type: Annotated[str, Form()] = "application/octet-stream",
 ) -> dict:
     authorize(authorization)
-    raw = await file.read(MAX_UPLOAD_BYTES + 1)
-    images = _images_from_upload(raw, original_filename, content_type)
+    images: list[Image.Image] = []
     pages = []
     try:
+        raw = await file.read(MAX_UPLOAD_BYTES + 1)
+        images = _images_from_upload(raw, original_filename, content_type)
         async with ocr_semaphore:
             for index, image in enumerate(images, start=1):
                 pages.append({
                     "page": index,
                     **await run_in_threadpool(ocr_engine.recognize, image, image_label=f"page-{index}"),
                 })
+    except HTTPException:
+        # Preserve upload validation status codes while still running cleanup.
+        raise
     except OCRNotConfigured as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
