@@ -144,3 +144,33 @@ def test_image_upload_returns_independent_rgb_copy():
     assert images[0].mode == "RGB"
     assert images[0].size == (12, 10)
     images[0].close()
+
+
+
+def test_invalid_image_upload_is_closed_and_keeps_validation_status(monkeypatch):
+    import pytest
+    from fastapi import HTTPException
+    from starlette.datastructures import UploadFile
+
+    monkeypatch.setattr("app.main.WORKER_TOKEN", "test-secret")
+    closed = []
+
+    async def tracked_close(self):
+        closed.append(True)
+
+    def reject_image(*args, **kwargs):
+        raise HTTPException(status_code=415, detail="Invalid image file.")
+
+    monkeypatch.setattr(UploadFile, "close", tracked_close)
+    monkeypatch.setattr("app.main._images_from_upload", reject_image)
+
+    response = client.post(
+        "/internal/ocr",
+        headers={"Authorization": "Bearer test-secret"},
+        files={"file": ("broken.png", b"not-an-image", "image/png")},
+        data={"original_filename": "broken.png", "content_type": "image/png"},
+    )
+
+    assert response.status_code == 415
+    assert response.json()["detail"] == "Invalid image file."
+    assert closed
