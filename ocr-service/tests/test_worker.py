@@ -226,21 +226,28 @@ def test_pdf_partial_rendered_pages_are_closed_when_later_page_exceeds_limit(mon
     pdf.close()
 
     monkeypatch.setattr("app.main.MAX_IMAGE_PIXELS", 100_000)
+    original_convert = Image.Image.convert
     original_close = Image.Image.close
-    closed_small_rgb_pages = []
+    converted_pages = []
+    closed_converted_pages = []
+
+    def tracked_convert(image, *args, **kwargs):
+        converted = original_convert(image, *args, **kwargs)
+        if image.size == (150, 150) and converted.mode == "RGB":
+            converted_pages.append(converted)
+        return converted
 
     def tracked_close(image):
-        if image.mode == "RGB" and image.size == (150, 150):
-            closed_small_rgb_pages.append(id(image))
+        if any(image is page_image for page_image in converted_pages):
+            closed_converted_pages.append(image)
         return original_close(image)
 
+    monkeypatch.setattr(Image.Image, "convert", tracked_convert)
     monkeypatch.setattr(Image.Image, "close", tracked_close)
 
     with pytest.raises(HTTPException) as error:
         _images_from_upload(raw, "two-pages.pdf", "application/pdf")
 
     assert error.value.status_code == 413
-    # One close belongs to the temporary decoded PNG; the other is the
-    # independent RGB page retained in the list and now explicitly cleaned up.
-    assert len(closed_small_rgb_pages) >= 2
-
+    assert len(converted_pages) == 1
+    assert closed_converted_pages == converted_pages
