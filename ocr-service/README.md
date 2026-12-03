@@ -10,7 +10,7 @@ This service is an internal component called by the PHP API. Do not expose it di
 4. Set `OCR_WORKER_TOKEN` and `BODHAN_MODEL_PATH` in the process environment.
 5. Start with `uvicorn app.main:app --host 127.0.0.1 --port 8001`.
 
-The model adapter uses the snapshot's public interfaces verified in the project's Colab runtime: `IndicDocLayout.detect(image_path)` returns a `PageResult`, which is passed to `IndicBlockOCR.run(image_path, layout)`. The adapter preserves the returned Markdown and does not rewrite OCR text. A mocked regression test covers this call sequence; real model inference must still be verified on the target GPU/runtime.
+Export accepts human-approved plain text and simple pipe-delimited Markdown tables. Markdown table rows are emitted as real editable DOCX tables and bordered PDF tables; surrounding paragraphs are preserved. HTML markup is not treated as a supported OCR interchange format. The model adapter uses the snapshot's public interfaces verified in the project's Colab runtime: `IndicDocLayout.detect(image_path)` returns a `PageResult`, which is passed to `IndicBlockOCR.run(image_path, layout)`. The adapter preserves the returned Markdown and does not rewrite OCR text. A mocked regression test covers this call sequence; real model inference must still be verified on the target GPU/runtime.
 
 ## Internal operations
 
