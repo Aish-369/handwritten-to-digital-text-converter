@@ -174,3 +174,40 @@ def test_invalid_image_upload_is_closed_and_keeps_validation_status(monkeypatch)
     assert response.status_code == 415
     assert response.json()["detail"] == "Invalid image file."
     assert closed
+
+
+
+def test_markdown_table_exports_as_real_docx_table():
+    import base64
+    from io import BytesIO
+    from docx import Document
+    from app.exporter import generate_documents
+
+    markdown = (
+        "विद्यार्थ्यांचे गुण\\n\\n"
+        "| नाव | गुण |\\n"
+        "| --- | ---: |\\n"
+        "| अमित | 85 |\\n"
+        "| नेहा | 90 |\\n"
+    )
+    result = generate_documents(markdown, ["docx"])[0]
+    document = Document(BytesIO(base64.b64decode(result["content_base64"])))
+
+    assert len(document.tables) == 1
+    assert len(document.tables[0].rows) == 3
+    assert [cell.text for cell in document.tables[0].rows[0].cells] == ["नाव", "गुण"]
+    assert [cell.text for cell in document.tables[0].rows[1].cells] == ["अमित", "85"]
+    assert [cell.text for cell in document.tables[0].rows[2].cells] == ["नेहा", "90"]
+
+
+def test_markdown_table_parser_preserves_paragraphs_and_cells():
+    from app.exporter import _parse_blocks
+
+    blocks = _parse_blocks(
+        "शीर्षक\\n\\n| Name | Marks |\\n| --- | --- |\\n| Amit | 85 |\\n\\nसमाप्त"
+    )
+    assert blocks == [
+        ("text", "शीर्षक"),
+        ("table", [["Name", "Marks"], ["Amit", "85"]]),
+        ("text", "समाप्त"),
+    ]
