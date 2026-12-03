@@ -24,7 +24,8 @@ MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_MB", "15")) * 1024 * 1024
 MAX_PDF_PAGES = int(os.getenv("MAX_PDF_PAGES", "20"))
 MAX_IMAGE_PIXELS = int(os.getenv("MAX_IMAGE_PIXELS", "30000000"))
 MAX_TOTAL_PDF_PIXELS = int(os.getenv("MAX_TOTAL_PDF_PIXELS", "60000000"))
-OCR_CONCURRENCY = max(1, int(os.getenv("OCR_CONCURRENCY", "1")))
+# Keep model inference serialized until hardware-specific concurrent load tests pass.
+OCR_CONCURRENCY = 1
 WORKER_TOKEN = os.getenv("OCR_WORKER_TOKEN", "")
 OUTPUT_DIR = Path(os.getenv("OUTPUT_DIR", "./storage/generated")).resolve()
 
