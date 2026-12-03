@@ -53,8 +53,8 @@ def _images_from_upload(raw: bytes, filename: str, content_type: str) -> list[Im
     if not raw or len(raw) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="Upload is empty or exceeds configured size limit.")
     if content_type == "application/pdf" or filename.lower().endswith(".pdf"):
+        pages: list[Image.Image] = []
         try:
-            pages = []
             total_pixels = 0
             with fitz.open(stream=raw, filetype="pdf") as document:
                 if document.page_count < 1 or document.page_count > MAX_PDF_PAGES:
@@ -72,8 +72,12 @@ def _images_from_upload(raw: bytes, filename: str, content_type: str) -> list[Im
                         pages.append(rendered.convert("RGB"))
             return pages
         except HTTPException:
+            for page_image in pages:
+                page_image.close()
             raise
         except Exception as exc:
+            for page_image in pages:
+                page_image.close()
             raise HTTPException(status_code=415, detail="Invalid or unsupported PDF.") from exc
     if content_type not in {"image/jpeg", "image/png"}:
         raise HTTPException(status_code=415, detail="Only JPEG, PNG, and PDF inputs are supported.")
