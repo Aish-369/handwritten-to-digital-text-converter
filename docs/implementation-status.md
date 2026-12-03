@@ -39,6 +39,8 @@ Last updated: 2026-12-01
 - [x] DOCX generation code for approved text (font rendering still needs Office verification).
 - [x] Searchable PDF generation code with embedded configured Unicode TTF (font asset/runtime still pending).
 - [x] Artifact response design uses the existing export route and Base64 payloads.
+- [x] Exporter parses pipe-delimited Markdown tables into real editable DOCX tables and bordered PDF tables; paragraphs around tables are preserved.
+- [ ] Verify table export visually with real Bodhan Markdown from a live OCR runtime.
 - [ ] Test actual output files in office/PDF readers.
 
 ## Important truth-in-status
