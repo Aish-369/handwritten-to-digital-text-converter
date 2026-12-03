@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated: 2026-12-01
+Last updated: 2026-12-03
 
 ## Repository and delivery
 
@@ -9,7 +9,7 @@ Last updated: 2026-12-01
 - [x] PHP front controller committed with exactly two client routes.
 - [x] Internal Python worker scaffold committed.
 - [x] GitHub Actions CI workflow added.
-- [ ] Merge implementation branch after CI and code review pass.
+- [x] Merge implementation branch after CI and code review pass (see current main history).
 
 ## PHP API
 
@@ -31,7 +31,8 @@ Last updated: 2026-12-01
 - [ ] Install and test exact model dependencies in a clean Colab runtime.
 - [x] Add reproducible benchmark protocol in `docs/indicocr-benchmark-protocol.md`.
 - [ ] Execute OCR on verified Marathi, Hindi, English, and mixed samples.
-- [x] Serialize GPU OCR inference by default and bound aggregate PDF render pixels.
+- [x] Serialize OCR inference to one request at a time until hardware-specific load testing is completed; bound aggregate PDF render pixels.
+- [x] Add regression tests for invalid bearer tokens, malformed authorization schemes, and unsupported export formats (PR #7 CI passed; PR remains draft and is not merged).
 - [ ] Add deployment-level request/job deadlines, queueing, and load tests.
 
 ## Export
@@ -45,13 +46,13 @@ Last updated: 2026-12-01
 
 ## Important truth-in-status
 
-DOCX/PDF generator code is now present. PDF export deliberately returns a configuration error until a licensed Devanagari-capable TTF is supplied via PDF_FONT_PATH. DOCX names a configurable font but does not embed a font file. GitHub Actions run 46682698387 passed both `php-lint` and `python-tests` jobs, including the current test suite. This does not prove actual PHP-to-worker integration or Bodhan model inference. No actual Bodhan model inference, multilingual accuracy benchmark, or PHP-to-worker end-to-end test has been verified. The repository still does not contain a verified end-to-end OCR demo. CI results must be checked after GitHub runs it. No production deployment has been performed.
+DOCX/PDF generator code is now present. PDF export deliberately returns a configuration error until a licensed Devanagari-capable TTF is supplied via PDF_FONT_PATH. DOCX names a configurable font but does not embed a font file. Latest confirmed main CI run #92 (run ID `47047807367`) passed both `php-lint` and `python-tests`. PR #7 CI run #93 (run ID `47047992760`) also passed both jobs, but the PR remains a draft and has not been merged. This does not prove actual PHP-to-worker integration or Bodhan model inference. No actual Bodhan model inference, multilingual accuracy benchmark, or PHP-to-worker end-to-end test has been verified. The repository still does not contain a verified end-to-end OCR demo. CI results must be checked after GitHub runs it. No production deployment has been performed.
 
 ## Client demo release gate
 
 A client-facing demo is **not yet verified**. Do not present this branch as a working end-to-end product until all checks below pass in one connected environment:
 
-- [ ] Confirm the exact Bodhan snapshot and its dependency/runtime compatibility.
+- [ ] Confirm the exact Bodhan snapshot and its dependency/runtime compatibility. The current `ocr-service/requirements.txt` intentionally does not install PyTorch or Bodhan's model-specific dependencies; the worker runbook documents this gap.
 - [ ] Run real OCR through the internal worker using a client-approved sample; retain the raw output.
 - [ ] Call the PHP `POST /api/convert` route and verify it returns that real worker output.
 - [ ] Edit/review the returned text and explicitly approve it; verify unapproved export is rejected.
