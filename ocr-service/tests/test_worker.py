@@ -252,3 +252,48 @@ def test_pdf_partial_rendered_pages_are_closed_when_later_page_exceeds_limit(mon
     assert len(converted_pages) == 1
     assert closed_converted_pages == converted_pages
 
+
+
+def test_bearer_scheme_is_case_insensitive(monkeypatch):
+    monkeypatch.setattr("app.main.WORKER_TOKEN", "test-secret")
+    response = client.post(
+        "/internal/export",
+        headers={"Authorization": "bearer test-secret"},
+        json={"text": "नमस्कार", "formats": ["docx"], "approved": True},
+    )
+    assert response.status_code == 200
+
+
+def test_image_content_must_match_declared_mime(monkeypatch):
+    from io import BytesIO
+    from PIL import Image
+
+    monkeypatch.setattr("app.main.WORKER_TOKEN", "test-secret")
+    image = Image.new("RGB", (8, 8), "white")
+    buffer = BytesIO()
+    image.save(buffer, format="PNG")
+    image.close()
+    response = client.post(
+        "/internal/ocr",
+        headers={"Authorization": "Bearer test-secret"},
+        data={"original_filename": "misleading.jpg", "content_type": "image/jpeg"},
+        files={"file": ("misleading.jpg", buffer.getvalue(), "image/jpeg")},
+    )
+    assert response.status_code == 415
+    assert "does not match" in response.json()["detail"]
+
+
+def test_pdf_signature_must_not_be_declared_as_an_image():
+    from fastapi import HTTPException
+    import pytest
+    from app.main import _images_from_upload
+
+    with pytest.raises(HTTPException) as error:
+        _images_from_upload(b"%PDF-1.7 invalid", "scan.png", "image/png")
+    assert error.value.status_code == 415
+
+
+def test_ocr_concurrency_is_fixed_to_one():
+    from app.main import OCR_CONCURRENCY
+
+    assert OCR_CONCURRENCY == 1
