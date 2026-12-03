@@ -252,3 +252,21 @@ def test_pdf_partial_rendered_pages_are_closed_when_later_page_exceeds_limit(mon
     assert len(converted_pages) == 1
     assert closed_converted_pages == converted_pages
 
+
+
+def test_paragraph_parser_preserves_approved_edge_whitespace():
+    from app.exporter import _parse_blocks
+
+    assert _parse_blocks("  first line  \nsecond line  ") == [("text", "  first line  \nsecond line  ")]
+
+
+def test_docx_export_preserves_approved_paragraph_edge_whitespace():
+    import base64
+    from io import BytesIO
+    from docx import Document
+    from app.exporter import generate_documents
+
+    result = generate_documents("  first line  \nsecond line  ", ["docx"])[0]
+    document = Document(BytesIO(base64.b64decode(result["content_base64"])))
+    assert document.paragraphs[0].text == "  first line  "
+    assert document.paragraphs[1].text == "second line  "
