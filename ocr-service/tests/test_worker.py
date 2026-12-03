@@ -211,3 +211,36 @@ def test_markdown_table_parser_preserves_paragraphs_and_cells():
         ("table", [["Name", "Marks"], ["Amit", "85"]]),
         ("text", "समाप्त"),
     ]
+
+def test_pdf_partial_rendered_pages_are_closed_when_later_page_exceeds_limit(monkeypatch):
+    import fitz
+    import pytest
+    from PIL import Image
+    from fastapi import HTTPException
+    from app.main import _images_from_upload
+
+    pdf = fitz.open()
+    pdf.new_page(width=100, height=100)
+    pdf.new_page(width=2000, height=2000)
+    raw = pdf.tobytes()
+    pdf.close()
+
+    monkeypatch.setattr("app.main.MAX_IMAGE_PIXELS", 100_000)
+    original_close = Image.Image.close
+    closed_small_rgb_pages = []
+
+    def tracked_close(image):
+        if image.mode == "RGB" and image.size == (150, 150):
+            closed_small_rgb_pages.append(id(image))
+        return original_close(image)
+
+    monkeypatch.setattr(Image.Image, "close", tracked_close)
+
+    with pytest.raises(HTTPException) as error:
+        _images_from_upload(raw, "two-pages.pdf", "application/pdf")
+
+    assert error.value.status_code == 413
+    # One close belongs to the temporary decoded PNG; the other is the
+    # independent RGB page retained in the list and now explicitly cleaned up.
+    assert len(closed_small_rgb_pages) >= 2
+
