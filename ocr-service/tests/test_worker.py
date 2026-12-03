@@ -252,3 +252,40 @@ def test_pdf_partial_rendered_pages_are_closed_when_later_page_exceeds_limit(mon
     assert len(converted_pages) == 1
     assert closed_converted_pages == converted_pages
 
+
+def test_worker_rejects_wrong_bearer_token(monkeypatch):
+    monkeypatch.setattr("app.main.WORKER_TOKEN", "expected-secret")
+    response = client.post(
+        "/internal/export",
+        headers={"Authorization": "Bearer wrong-secret"},
+        json={"text": "नमस्कार", "formats": ["docx"], "approved": True},
+    )
+    assert response.status_code == 401
+
+
+def test_worker_rejects_malformed_authorization_scheme(monkeypatch):
+    monkeypatch.setattr("app.main.WORKER_TOKEN", "expected-secret")
+    response = client.post(
+        "/internal/export",
+        headers={"Authorization": "Basic expected-secret"},
+        json={"text": "नमस्कार", "formats": ["docx"], "approved": True},
+    )
+    assert response.status_code == 401
+
+
+def test_ocr_inference_is_serialized_until_load_testing():
+    from app.main import OCR_CONCURRENCY, ocr_semaphore
+
+    assert OCR_CONCURRENCY == 1
+    assert ocr_semaphore._value == 1
+
+
+def test_export_rejects_unknown_format(monkeypatch):
+    monkeypatch.setattr("app.main.WORKER_TOKEN", "test-secret")
+    response = client.post(
+        "/internal/export",
+        headers={"Authorization": "Bearer test-secret"},
+        json={"text": "नमस्कार", "formats": ["pdf", "html"], "approved": True},
+    )
+    assert response.status_code == 422
+
