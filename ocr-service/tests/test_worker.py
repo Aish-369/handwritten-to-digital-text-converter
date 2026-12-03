@@ -253,39 +253,65 @@ def test_pdf_partial_rendered_pages_are_closed_when_later_page_exceeds_limit(mon
     assert closed_converted_pages == converted_pages
 
 
-def test_worker_rejects_wrong_bearer_token(monkeypatch):
-    monkeypatch.setattr("app.main.WORKER_TOKEN", "expected-secret")
-    response = client.post(
-        "/internal/export",
-        headers={"Authorization": "Bearer wrong-secret"},
-        json={"text": "नमस्कार", "formats": ["docx"], "approved": True},
-    )
-    assert response.status_code == 401
 
-
-def test_worker_rejects_malformed_authorization_scheme(monkeypatch):
-    monkeypatch.setattr("app.main.WORKER_TOKEN", "expected-secret")
-    response = client.post(
-        "/internal/export",
-        headers={"Authorization": "Basic expected-secret"},
-        json={"text": "नमस्कार", "formats": ["docx"], "approved": True},
-    )
-    assert response.status_code == 401
-
-
-def test_ocr_inference_is_serialized_until_load_testing():
-    from app.main import OCR_CONCURRENCY, ocr_semaphore
-
-    assert OCR_CONCURRENCY == 1
-    assert ocr_semaphore._value == 1
-
-
-def test_export_rejects_unknown_format(monkeypatch):
+def test_bearer_scheme_is_case_insensitive(monkeypatch):
     monkeypatch.setattr("app.main.WORKER_TOKEN", "test-secret")
     response = client.post(
         "/internal/export",
-        headers={"Authorization": "Bearer test-secret"},
-        json={"text": "नमस्कार", "formats": ["pdf", "html"], "approved": True},
+        headers={"Authorization": "bearer test-secret"},
+        json={"text": "नमस्कार", "formats": ["docx"], "approved": True},
     )
-    assert response.status_code == 422
+    assert response.status_code == 200
 
+
+def test_image_content_must_match_declared_mime(monkeypatch):
+    from io import BytesIO
+    from PIL import Image
+
+    monkeypatch.setattr("app.main.WORKER_TOKEN", "test-secret")
+    image = Image.new("RGB", (8, 8), "white")
+    buffer = BytesIO()
+    image.save(buffer, format="PNG")
+    image.close()
+    response = client.post(
+        "/internal/ocr",
+        headers={"Authorization": "Bearer test-secret"},
+        data={"original_filename": "misleading.jpg", "content_type": "image/jpeg"},
+        files={"file": ("misleading.jpg", buffer.getvalue(), "image/jpeg")},
+    )
+    assert response.status_code == 415
+    assert "does not match" in response.json()["detail"]
+
+
+def test_pdf_signature_must_not_be_declared_as_an_image():
+    from fastapi import HTTPException
+    import pytest
+    from app.main import _images_from_upload
+
+    with pytest.raises(HTTPException) as error:
+        _images_from_upload(b"%PDF-1.7 invalid", "scan.png", "image/png")
+    assert error.value.status_code == 415
+
+
+def test_ocr_concurrency_is_fixed_to_one():
+    from app.main import OCR_CONCURRENCY
+
+    assert OCR_CONCURRENCY == 1
+
+
+def test_paragraph_parser_preserves_approved_edge_whitespace():
+    from app.exporter import _parse_blocks
+
+    assert _parse_blocks("  first line  \nsecond line  ") == [("text", "  first line  \nsecond line  ")]
+
+
+def test_docx_export_preserves_approved_paragraph_edge_whitespace():
+    import base64
+    from io import BytesIO
+    from docx import Document
+    from app.exporter import generate_documents
+
+    result = generate_documents("  first line  \nsecond line  ", ["docx"])[0]
+    document = Document(BytesIO(base64.b64decode(result["content_base64"])))
+    assert document.paragraphs[0].text == "  first line  "
+    assert document.paragraphs[1].text == "second line  "

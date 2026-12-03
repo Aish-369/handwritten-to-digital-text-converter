@@ -30,8 +30,10 @@ def _parse_blocks(text: str) -> list[tuple[str, Any]]:
 
     def flush_paragraph() -> None:
         if paragraph:
-            value = "\n".join(paragraph).strip()
-            if value:
+            value = "\n".join(paragraph)
+            if value.strip():
+                # Preserve approved leading/trailing spaces and line content.
+                # Only blank separator lines are layout, not document text.
                 blocks.append(("text", value))
             paragraph.clear()
 
