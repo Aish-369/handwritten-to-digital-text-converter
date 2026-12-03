@@ -6,6 +6,7 @@ import hmac
 import io
 import math
 import os
+import re
 import secrets
 from pathlib import Path
 from typing import Annotated
@@ -24,7 +25,7 @@ MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_MB", "15")) * 1024 * 1024
 MAX_PDF_PAGES = int(os.getenv("MAX_PDF_PAGES", "20"))
 MAX_IMAGE_PIXELS = int(os.getenv("MAX_IMAGE_PIXELS", "30000000"))
 MAX_TOTAL_PDF_PIXELS = int(os.getenv("MAX_TOTAL_PDF_PIXELS", "60000000"))
-OCR_CONCURRENCY = max(1, int(os.getenv("OCR_CONCURRENCY", "1")))
+OCR_CONCURRENCY = 1  # Keep one model inference active until hardware-specific load tests pass.
 WORKER_TOKEN = os.getenv("OCR_WORKER_TOKEN", "")
 OUTPUT_DIR = Path(os.getenv("OUTPUT_DIR", "./storage/generated")).resolve()
 
@@ -38,8 +39,9 @@ ocr_semaphore = asyncio.Semaphore(OCR_CONCURRENCY)
 def authorize(authorization: str | None) -> None:
     if not WORKER_TOKEN:
         raise HTTPException(status_code=503, detail="Internal worker authentication is not configured.")
-    supplied = authorization.removeprefix("Bearer ").strip() if authorization else ""
-    if not authorization or not authorization.startswith("Bearer ") or not hmac.compare_digest(supplied, WORKER_TOKEN):
+    match = re.fullmatch(r"Bearer\s+(.+)", authorization or "", flags=re.IGNORECASE)
+    supplied = match.group(1).strip() if match else ""
+    if not supplied or not hmac.compare_digest(supplied, WORKER_TOKEN):
         raise HTTPException(status_code=401, detail="Unauthorized")
 
 
@@ -52,7 +54,11 @@ def health() -> dict[str, str]:
 def _images_from_upload(raw: bytes, filename: str, content_type: str) -> list[Image.Image]:
     if not raw or len(raw) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="Upload is empty or exceeds configured size limit.")
-    if content_type == "application/pdf" or filename.lower().endswith(".pdf"):
+    # Trust the file signature/decoder, not the caller-controlled filename or MIME.
+    is_pdf = raw.startswith(b"%PDF-") or b"%PDF-" in raw[:1024]
+    if is_pdf:
+        if content_type != "application/pdf":
+            raise HTTPException(status_code=415, detail="Declared content type does not match PDF content.")
         pages: list[Image.Image] = []
         try:
             total_pixels = 0
@@ -83,7 +89,11 @@ def _images_from_upload(raw: bytes, filename: str, content_type: str) -> list[Im
         raise HTTPException(status_code=415, detail="Only JPEG, PNG, and PDF inputs are supported.")
     try:
         with Image.open(io.BytesIO(raw)) as probe:
+            detected_format = probe.format
             probe.verify()
+        expected_format = {"image/jpeg": "JPEG", "image/png": "PNG"}[content_type]
+        if detected_format != expected_format:
+            raise HTTPException(status_code=415, detail="Declared content type does not match image content.")
         with Image.open(io.BytesIO(raw)) as source:
             if source.width * source.height > MAX_IMAGE_PIXELS:
                 raise HTTPException(status_code=413, detail="Image dimensions exceed configured limit.")
