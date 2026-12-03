@@ -54,23 +54,42 @@ function worker_request(string $path, array $fields, ?string $filePath = null, ?
     }
 
     $ch = curl_init($url);
-    curl_setopt_array($ch, [
+    if ($ch === false) {
+        respond(502, ['error' => ['code' => 'worker_unavailable', 'message' => 'The OCR service could not be initialized.']]);
+    }
+    $maxResponseBytes = max(1024 * 1024, min(64, (int) env_value('MAX_WORKER_RESPONSE_MB', '32')) * 1024 * 1024);
+    $raw = '';
+    $responseTooLarge = false;
+    $configured = curl_setopt_array($ch, [
         CURLOPT_POST => true,
         CURLOPT_POSTFIELDS => $body,
         CURLOPT_HTTPHEADER => $headers,
-        CURLOPT_RETURNTRANSFER => true,
         CURLOPT_CONNECTTIMEOUT => 10,
         CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
         CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
         CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_WRITEFUNCTION => static function ($handle, string $chunk) use (&$raw, &$responseTooLarge, $maxResponseBytes): int {
+            if (strlen($raw) + strlen($chunk) > $maxResponseBytes) {
+                $responseTooLarge = true;
+                return 0;
+            }
+            $raw .= $chunk;
+            return strlen($chunk);
+        },
     ]);
     $timeout = max(30, min(600, (int) env_value('WORKER_TIMEOUT_SECONDS', '180')));
-    curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
-    $raw = curl_exec($ch);
+    if (!$configured || !curl_setopt($ch, CURLOPT_TIMEOUT, $timeout)) {
+        curl_close($ch);
+        respond(502, ['error' => ['code' => 'worker_unavailable', 'message' => 'The OCR service could not be configured.']]);
+    }
+    $executed = curl_exec($ch);
     $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
     curl_close($ch);
 
-    if ($raw === false) {
+    if ($responseTooLarge) {
+        respond(502, ['error' => ['code' => 'worker_response_too_large', 'message' => 'The OCR service response exceeded the configured size limit.']]);
+    }
+    if ($executed === false) {
         respond(502, ['error' => ['code' => 'worker_unavailable', 'message' => 'The OCR service could not be reached.']]);
     }
     $decoded = json_decode($raw, true);
