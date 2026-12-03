@@ -184,11 +184,11 @@ def test_markdown_table_exports_as_real_docx_table():
     from app.exporter import generate_documents
 
     markdown = (
-        "विद्यार्थ्यांचे गुण\\n\\n"
-        "| नाव | गुण |\\n"
-        "| --- | ---: |\\n"
-        "| अमित | 85 |\\n"
-        "| नेहा | 90 |\\n"
+        "विद्यार्थ्यांचे गुण\n\n"
+        "| नाव | गुण |\n"
+        "| --- | ---: |\n"
+        "| अमित | 85 |\n"
+        "| नेहा | 90 |\n"
     )
     result = generate_documents(markdown, ["docx"])[0]
     document = Document(BytesIO(base64.b64decode(result["content_base64"])))
@@ -204,7 +204,7 @@ def test_markdown_table_parser_preserves_paragraphs_and_cells():
     from app.exporter import _parse_blocks
 
     blocks = _parse_blocks(
-        "शीर्षक\\n\\n| Name | Marks |\\n| --- | --- |\\n| Amit | 85 |\\n\\nसमाप्त"
+        "शीर्षक\n\n| Name | Marks |\n| --- | --- |\n| Amit | 85 |\n\nसमाप्त"
     )
     assert blocks == [
         ("text", "शीर्षक"),
