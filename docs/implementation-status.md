@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated: 2026-12-01
+Last updated: 2026-12-03
 
 ## Repository and delivery
 
@@ -9,7 +9,7 @@ Last updated: 2026-12-01
 - [x] PHP front controller committed with exactly two client routes.
 - [x] Internal Python worker scaffold committed.
 - [x] GitHub Actions CI workflow added.
-- [ ] Merge implementation branch after CI and code review pass.
+- [x] Core implementation merged to main; continue release-gate verification.
 
 ## PHP API
 
@@ -27,16 +27,18 @@ Last updated: 2026-12-01
 - [x] Internal OCR endpoint and bearer authentication.
 - [x] Image and PDF input validation/page conversion.
 - [x] Lazy Bodhan IndicOCR adapter using the previously tested interfaces.
-- [x] Basic security tests.
+- [x] Basic security tests, including bearer parsing, MIME/signature mismatch rejection, and single-inference serialization.
 - [ ] Install and test exact model dependencies in a clean Colab runtime.
 - [x] Add reproducible benchmark protocol in `docs/indicocr-benchmark-protocol.md`.
 - [ ] Execute OCR on verified Marathi, Hindi, English, and mixed samples.
 - [x] Serialize GPU OCR inference by default and bound aggregate PDF render pixels.
+- [x] Validate PDF signature and JPEG/PNG decoder format against declared MIME type.
 - [ ] Add deployment-level request/job deadlines, queueing, and load tests.
 
 ## Export
 
 - [x] DOCX generation code for approved text (font rendering still needs Office verification).
+- [x] Preserve approved paragraph edge whitespace through block parsing.
 - [x] Searchable PDF generation code with embedded configured Unicode TTF (font asset/runtime still pending).
 - [x] Artifact response design uses the existing export route and Base64 payloads.
 - [x] Exporter parses pipe-delimited Markdown tables into real editable DOCX tables and bordered PDF tables; paragraphs around tables are preserved.
@@ -45,7 +47,7 @@ Last updated: 2026-12-01
 
 ## Important truth-in-status
 
-DOCX/PDF generator code is now present. PDF export deliberately returns a configuration error until a licensed Devanagari-capable TTF is supplied via PDF_FONT_PATH. DOCX names a configurable font but does not embed a font file. GitHub Actions run 46682698387 passed both `php-lint` and `python-tests` jobs, including the current test suite. This does not prove actual PHP-to-worker integration or Bodhan model inference. No actual Bodhan model inference, multilingual accuracy benchmark, or PHP-to-worker end-to-end test has been verified. The repository still does not contain a verified end-to-end OCR demo. CI results must be checked after GitHub runs it. No production deployment has been performed.
+DOCX/PDF generator code is now present. PDF export deliberately returns a configuration error until a licensed Devanagari-capable TTF is supplied via PDF_FONT_PATH. DOCX names a configurable font but does not embed a font file. GitHub Actions passed for main commit `e5f2a8838c6cdb9f3bcf77e69a60a265723714b6` after the upload/export hardening merge. The merged changes include upload signature/MIME checks, case-insensitive bearer auth, serialized inference, and approved paragraph whitespace regression coverage. This does not prove actual PHP-to-worker integration or Bodhan model inference. No actual Bodhan model inference, multilingual accuracy benchmark, PDF Indic shaping verification, or PHP-to-worker end-to-end test has been verified. The repository still does not contain a verified end-to-end OCR demo. CI results must be checked after GitHub runs it. No production deployment has been performed.
 
 ## Client demo release gate
 
@@ -61,7 +63,7 @@ A client-facing demo is **not yet verified**. Do not present this branch as a wo
 
 Do not use Colab as a permanent public worker. A Colab runtime is temporary and must not be exposed through an unrestricted tunnel. A demo using Colab is acceptable only as a controlled, temporary technical demonstration with private access and explicit client understanding of its limitations.
 
-## Audit notes
+## Recent merged hardening (2026-12-03)\n\n- PR #7: serialize OCR inference and security tests.\n- PR #10: bound PHP worker response memory.\n- PR #12: deployment security checklist.\n- PR #14: upload signature/MIME validation and approved-text whitespace regression tests.\n- PRs #8, #9, #11, and #13 remain historical open PRs; PR #9/#11 changes were integrated through PR #14.\n\n## Audit notes
 
 - The current worker health route is liveness-only; it does not prove model readiness.
 - The current automated tests validate worker behavior and DOCX text extraction, but do not run Bodhan inference or the PHP-to-worker path.
