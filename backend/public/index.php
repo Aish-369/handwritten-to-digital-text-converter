@@ -164,11 +164,17 @@ function handle_export(): never {
     if (($data['approved'] ?? false) !== true) {
         respond(422, ['error' => ['code' => 'approval_required', 'message' => 'Review and explicitly approve the text before export.']]);
     }
-    if (!isset($data['text']) || !is_string($data['text']) || trim($data['text']) === '') {
-        respond(422, ['error' => ['code' => 'text_required', 'message' => 'Approved text must not be empty.']]);
+    $hasText = isset($data['text']) && is_string($data['text']) && trim($data['text']) !== '';
+    $hasDocument = isset($data['document']) && is_array($data['document']);
+    if (!$hasText && !$hasDocument) {
+        respond(422, ['error' => ['code' => 'document_required', 'message' => 'Approved text or a structured document is required.']]);
     }
-    if (mb_strlen($data['text'], 'UTF-8') > 200000) {
+    if ($hasText && mb_strlen($data['text'], 'UTF-8') > 200000) {
         respond(413, ['error' => ['code' => 'text_too_large', 'message' => 'The approved text exceeds the export limit.']]);
+    }
+    if ($hasDocument && (($data['document']['schema_version'] ?? null) !== '1.0'
+        || !isset($data['document']['pages']) || !is_array($data['document']['pages']))) {
+        respond(422, ['error' => ['code' => 'invalid_document', 'message' => 'The structured document must use schema version 1.0 and contain pages.']]);
     }
     $formats = $data['formats'] ?? [];
     if (!is_array($formats) || $formats === []) {
@@ -179,11 +185,16 @@ function handle_export(): never {
             respond(422, ['error' => ['code' => 'invalid_formats', 'message' => 'Choose pdf, docx, or both.']]);
         }
     }
-    $result = worker_request('/internal/export', [
-        'text' => $data['text'],
+    $exportPayload = [
         'formats' => array_values(array_unique($formats)),
         'approved' => true,
-    ]);
+    ];
+    if ($hasDocument) {
+        $exportPayload['document'] = $data['document'];
+    } else {
+        $exportPayload['text'] = $data['text'];
+    }
+    $result = worker_request('/internal/export', $exportPayload);
     respond(200, ['data' => $result]);
 }
 
