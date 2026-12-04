@@ -102,6 +102,9 @@ def _set_run_font(run: Any, font_name: str, size: int | None = None, bold: bool 
         run.font.size = Pt(size)
     run.bold = bold
     run._element.get_or_add_rPr().get_or_add_rFonts().set(qn("w:cs"), font_name)
+    for text_node in run._element.xpath(".//w:t"):
+        if text_node.text and (text_node.text[:1].isspace() or text_node.text[-1:].isspace()):
+            text_node.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
 
 
 def _docx_bytes(document: Document) -> bytes:
@@ -122,13 +125,14 @@ def _docx_bytes(document: Document) -> bytes:
 
     for block in _iter_blocks(document):
         if block.type in {"paragraph", "heading", "list_item"}:
-            paragraph = word.add_paragraph()
-            if block.type == "heading":
-                paragraph.style = f"Heading {min(max(block.level or 1, 1), 6)}"
-            elif block.type == "list_item":
-                paragraph.style = "List Bullet"
-            run = paragraph.add_run(block.text or "")
-            _set_run_font(run, font_name)
+            for line_index, line in enumerate((block.text or "").split("\n")):
+                paragraph = word.add_paragraph()
+                if block.type == "heading":
+                    paragraph.style = f"Heading {min(max(block.level or 1, 1), 6)}"
+                elif block.type == "list_item":
+                    paragraph.style = "List Bullet"
+                run = paragraph.add_run(line)
+                _set_run_font(run, font_name)
             continue
 
         if block.type != "table" or block.table is None:
