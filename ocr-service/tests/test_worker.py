@@ -343,3 +343,20 @@ def test_docx_export_preserves_source_page_boundaries():
         for run in paragraph._p.xpath(".//w:br[@w:type='page']")
     ]
     assert len(page_breaks) == 1
+
+
+def test_ordered_and_bulleted_list_types_survive_parsing_and_docx_export():
+    import base64
+    from io import BytesIO
+    from docx import Document
+    from app.document_model import parse_ocr_text
+    from app.exporter import generate_documents
+
+    parsed = parse_ocr_text("Steps\n1. First\n2. Second\n- Note")
+    items = parsed.pages[0].blocks[1:]
+    assert [item.list_type for item in items] == ["ordered", "ordered", "bullet"]
+
+    output = generate_documents("1. First\n2. Second\n- Note", ["docx"])[0]
+    doc = Document(BytesIO(base64.b64decode(output["content_base64"])))
+    list_paragraphs = [p for p in doc.paragraphs if p.style.name.startswith("List")]
+    assert [p.style.name for p in list_paragraphs] == ["List Number", "List Number", "List Bullet"]
