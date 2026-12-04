@@ -38,11 +38,13 @@ def _coerce_document(source: str | dict[str, Any] | Document) -> Document:
             blocks = []
             for block in page["blocks"]:
                 kind = block["type"]
+                if kind == "table_candidate":
+                    raise ValueError("A detected table region still needs human cell/row structuring before export.")
                 if kind in {"paragraph", "heading", "list_item"}:
                     value = block.get("text")
                     if not isinstance(value, str):
                         raise ValueError("Text blocks must contain string text.")
-                    blocks.append(Block(type=kind, text=value, level=block.get("level")))
+                    blocks.append(Block(type=kind, text=value, level=block.get("level"), bbox=block.get("bbox"), confidence=block.get("confidence")))
                 elif kind == "table":
                     table_data = block.get("table") or {}
                     rows = table_data.get("rows")
