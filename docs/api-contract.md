@@ -32,7 +32,7 @@ The request must include `approved: true`, one or both formats (`pdf`, `docx`), 
 - `text`: approved plain text (legacy compatibility), or
 - `document`: canonical structured document JSON with `schema_version: "1.0"` and an ordered `pages` array.
 
-For structured documents, supported block types are `paragraph`, `heading`, `list_item`, and `table`. Table rows contain cell objects with string `text`, `row_span` and `col_span` from 1 to 32, optional `is_header`, and optional `confidence`. Invalid shapes and overlapping merge regions must fail validation rather than silently flattening or dropping content.
+For structured documents, supported block types are `paragraph`, `heading`, `list_item`, `table`, and `table_candidate`. A `table_candidate` represents a model-detected table region whose OCR output did not expose explicit cells; it retains the raw text and model-provided geometry/confidence for human structuring and cannot be exported until converted into a real table. Table rows contain cell objects with string `text`, `row_span` and `col_span` from 1 to 32, optional `is_header`, and optional `confidence`. Invalid shapes and overlapping merge regions must fail validation rather than silently flattening or dropping content.
 
 The editor must modify this structured document, preserve page/block order, and submit the reviewed version for export. Raw HTML is never rendered or executed. Explicit HTML `table` elements and Markdown tables with a valid separator row may be parsed into table cells; a pipe character in ordinary prose is not sufficient evidence of a table.
 
