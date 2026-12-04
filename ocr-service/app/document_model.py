@@ -33,6 +33,7 @@ class Block:
     type: str
     text: str | None = None
     level: int | None = None
+    list_type: str | None = None
     items: list[str] = field(default_factory=list)
     table: Table | None = None
     bbox: list[float] | None = None
@@ -216,10 +217,18 @@ def parse_ocr_text(text: str, page_number: int = 1) -> Document:
             blocks.append(Block(type="heading", text=heading.group(2), level=len(heading.group(1))))
         elif re.match(r"^\s*[-*+]\s+", line):
             flush_paragraph()
-            blocks.append(Block(type="list_item", text=re.sub(r"^\s*[-*+]\s+", "", line)))
+            blocks.append(Block(
+                type="list_item",
+                text=re.sub(r"^\s*[-*+]\s+", "", line),
+                list_type="bullet",
+            ))
         elif re.match(r"^\s*\d+[.)]\s+", line):
             flush_paragraph()
-            blocks.append(Block(type="list_item", text=re.sub(r"^\s*\d+[.)]\s+", "", line)))
+            blocks.append(Block(
+                type="list_item",
+                text=re.sub(r"^\s*\d+[.)]\s+", "", line),
+                list_type="ordered",
+            ))
         elif line.strip():
             paragraph.append(line)
         else:

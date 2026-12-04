@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: ["main", "implementation/**"]
+    branches: ["main", "implementation/**", "fix/**"]
   pull_request:
     branches: ["main"]
 
@@ -30,6 +30,12 @@ jobs:
         working-directory: ocr-service
     steps:
       - uses: actions/checkout@v4
+      - name: Set up PHP for gateway integration tests
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: curl, fileinfo, mbstring
+          coverage: none
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

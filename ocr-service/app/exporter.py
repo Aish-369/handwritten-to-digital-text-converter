@@ -44,7 +44,17 @@ def _coerce_document(source: str | dict[str, Any] | Document) -> Document:
                     value = block.get("text")
                     if not isinstance(value, str):
                         raise ValueError("Text blocks must contain string text.")
-                    blocks.append(Block(type=kind, text=value, level=block.get("level"), bbox=block.get("bbox"), confidence=block.get("confidence")))
+                    list_type = block.get("list_type")
+                    if kind == "list_item" and list_type not in {None, "bullet", "ordered"}:
+                        raise ValueError("List item list_type must be bullet or ordered.")
+                    blocks.append(Block(
+                        type=kind,
+                        text=value,
+                        level=block.get("level"),
+                        list_type=list_type,
+                        bbox=block.get("bbox"),
+                        confidence=block.get("confidence"),
+                    ))
                 elif kind == "table":
                     table_data = block.get("table") or {}
                     rows = table_data.get("rows")
@@ -93,7 +103,12 @@ def _parse_blocks(text: str) -> list[tuple[str, Any]]:
 
 
 def _iter_blocks(document: Document):
-    for page in document.pages:
+    """Yield blocks in source order, inserting explicit page-boundary markers."""
+    from .document_model import Block
+
+    for page_index, page in enumerate(document.pages):
+        if page_index:
+            yield Block(type="page_break")
         for block in page.blocks:
             yield block
 
@@ -155,14 +170,25 @@ def _docx_bytes(document: Document) -> bytes:
     normal.font.size = Pt(11)
     normal._element.get_or_add_rPr().get_or_add_rFonts().set(qn("w:cs"), font_name)
 
+    # Give headings a restrained, consistent document hierarchy.
+    for level, size in ((1, 16), (2, 14), (3, 12)):
+        style = word.styles[f"Heading {level}"]
+        style.font.name = font_name
+        style.font.size = Pt(size)
+        style.font.bold = True
+        style._element.get_or_add_rPr().get_or_add_rFonts().set(qn("w:cs"), font_name)
+
     for block in _iter_blocks(document):
+        if block.type == "page_break":
+            word.add_page_break()
+            continue
         if block.type in {"paragraph", "heading", "list_item"}:
             for line_index, line in enumerate((block.text or "").split("\n")):
                 paragraph = word.add_paragraph()
                 if block.type == "heading":
                     paragraph.style = f"Heading {min(max(block.level or 1, 1), 6)}"
                 elif block.type == "list_item":
-                    paragraph.style = "List Bullet"
+                    paragraph.style = "List Number" if block.list_type == "ordered" else "List Bullet"
                 run = paragraph.add_run(line)
                 _set_run_font(run, font_name)
             continue
@@ -254,7 +280,7 @@ def _pdf_bytes(document: Document) -> bytes:
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
-    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table as PDFTable, TableStyle
+    from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table as PDFTable, TableStyle
     from xml.sax.saxutils import escape
 
     configured_path = os.getenv("PDF_FONT_PATH", "").strip()
@@ -275,31 +301,54 @@ def _pdf_bytes(document: Document) -> bytes:
     body = ParagraphStyle("DocuMindBody", fontName=font_name, fontSize=10.5, leading=16, wordWrap="CJK", splitLongWords=1, spaceAfter=6)
     cell_style = ParagraphStyle("DocuMindCell", parent=body, fontSize=9, leading=13, spaceAfter=0)
     story: list[Any] = []
+    ordered_list_number = 0
 
     for block in _iter_blocks(document):
+        if block.type == "page_break":
+            ordered_list_number = 0
+            story.append(PageBreak())
+            continue
         if block.type in {"paragraph", "heading", "list_item"}:
             value = block.text or ""
             style = body
             if block.type == "heading":
+                ordered_list_number = 0
                 style = ParagraphStyle(f"DocuMindHeading{block.level or 1}", parent=body, fontSize=14, leading=18, spaceBefore=8, spaceAfter=6)
             if block.type == "list_item":
-                value = "• " + value
+                if block.list_type == "ordered":
+                    ordered_list_number += 1
+                    value = f"{ordered_list_number}. {value}"
+                else:
+                    ordered_list_number = 0
+                    value = "• " + value
+            elif block.type != "list_item":
+                ordered_list_number = 0
             story.append(Paragraph(escape(value) if value else "&#160;", style))
             continue
         if block.type != "table" or block.table is None:
             continue
+        ordered_list_number = 0
         data, spans = _pdf_table_grid(block.table.rows)
         data = [[Paragraph(escape(value), cell_style) if value else "" for value in row] for row in data]
-        table = PDFTable(data, repeatRows=1, hAlign="LEFT", splitByRow=1)
+        first_row_is_header = bool(block.table.rows) and all(
+            cell.is_header for cell in block.table.rows[0]
+        )
+        table = PDFTable(
+            data,
+            repeatRows=1 if first_row_is_header else 0,
+            hAlign="LEFT",
+            splitByRow=1,
+        )
         commands = [
             ("GRID", (0, 0), (-1, -1), 0.5, colors.black),
-            ("BACKGROUND", (0, 0), (-1, 0), colors.lightgrey),
             ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
             ("LEFTPADDING", (0, 0), (-1, -1), 5),
             ("RIGHTPADDING", (0, 0), (-1, -1), 5),
             ("TOPPADDING", (0, 0), (-1, -1), 5),
             ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
         ]
+        if first_row_is_header:
+            commands.append(("BACKGROUND", (0, 0), (-1, 0), colors.lightgrey))
         commands.extend(spans)
         table.setStyle(TableStyle(commands))
         story.extend([table, Spacer(1, 10)])

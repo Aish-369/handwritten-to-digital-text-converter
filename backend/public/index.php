@@ -50,7 +50,16 @@ function worker_request(string $path, array $fields, ?string $filePath = null, ?
     $headers = ['Authorization: Bearer ' . $token, 'Accept: application/json'];
     $body = $fields;
     if ($filePath !== null) {
+        // Uploads use multipart/form-data so PHP/cURL can stream the file.
         $body['file'] = new CURLFile($filePath, $mime ?? 'application/octet-stream', $fileName ?? 'upload');
+    } else {
+        // ExportRequest is a Pydantic JSON body, not multipart form data.
+        $jsonBody = json_encode($fields, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($jsonBody === false) {
+            respond(400, ['error' => ['code' => 'invalid_export_payload', 'message' => 'The export request could not be encoded.']]);
+        }
+        $body = $jsonBody;
+        $headers[] = 'Content-Type: application/json';
     }
 
     $ch = curl_init($url);

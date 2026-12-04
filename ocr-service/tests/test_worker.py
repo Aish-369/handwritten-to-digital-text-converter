@@ -63,7 +63,7 @@ def test_pdf_export_requires_explicit_unicode_font(monkeypatch, tmp_path):
 
 
 def test_pdf_total_render_pixel_budget_is_enforced(monkeypatch):
-    import fitz
+    import pymupdf as fitz
 
     monkeypatch.setattr("app.main.WORKER_TOKEN", "test-secret")
     pdf = fitz.open()
@@ -213,7 +213,7 @@ def test_markdown_table_parser_preserves_paragraphs_and_cells():
     ]
 
 def test_pdf_partial_rendered_pages_are_closed_when_later_page_exceeds_limit(monkeypatch):
-    import fitz
+    import pymupdf as fitz
     import pytest
     from PIL import Image
     from fastapi import HTTPException
@@ -315,3 +315,48 @@ def test_docx_export_preserves_approved_paragraph_edge_whitespace():
     document = Document(BytesIO(base64.b64decode(result["content_base64"])))
     assert document.paragraphs[0].text == "  first line  "
     assert document.paragraphs[1].text == "second line  "
+
+
+def test_docx_export_preserves_source_page_boundaries():
+    import base64
+    from io import BytesIO
+    from docx import Document
+    from app.exporter import generate_documents
+
+    structured = {
+        "schema_version": "1.0",
+        "pages": [
+            {"page_number": 1, "blocks": [{"type": "heading", "text": "पहिले पान", "level": 1},
+                                             {"type": "paragraph", "text": "पहिल्या पानाचा मजकूर"}]},
+            {"page_number": 2, "blocks": [{"type": "heading", "text": "दुसरे पान", "level": 1},
+                                             {"type": "paragraph", "text": "दुसऱ्या पानाचा मजकूर"}]},
+        ],
+    }
+    result = generate_documents(structured, ["docx"])[0]
+    document = Document(BytesIO(base64.b64decode(result["content_base64"])))
+
+    assert [paragraph.text for paragraph in document.paragraphs if paragraph.text] == [
+        "पहिले पान", "पहिल्या पानाचा मजकूर", "दुसरे पान", "दुसऱ्या पानाचा मजकूर"
+    ]
+    page_breaks = [
+        run for paragraph in document.paragraphs
+        for run in paragraph._p.xpath(".//w:br[@w:type='page']")
+    ]
+    assert len(page_breaks) == 1
+
+
+def test_ordered_and_bulleted_list_types_survive_parsing_and_docx_export():
+    import base64
+    from io import BytesIO
+    from docx import Document
+    from app.document_model import parse_ocr_text
+    from app.exporter import generate_documents
+
+    parsed = parse_ocr_text("Steps\n1. First\n2. Second\n- Note")
+    items = parsed.pages[0].blocks[1:]
+    assert [item.list_type for item in items] == ["ordered", "ordered", "bullet"]
+
+    output = generate_documents("1. First\n2. Second\n- Note", ["docx"])[0]
+    doc = Document(BytesIO(base64.b64decode(output["content_base64"])))
+    list_paragraphs = [p for p in doc.paragraphs if p.style.name.startswith("List")]
+    assert [p.style.name for p in list_paragraphs] == ["List Number", "List Number", "List Bullet"]

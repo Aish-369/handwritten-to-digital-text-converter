@@ -32,13 +32,15 @@ The request must include `approved: true`, one or both formats (`pdf`, `docx`), 
 - `text`: approved plain text (legacy compatibility), or
 - `document`: canonical structured document JSON with `schema_version: "1.0"` and an ordered `pages` array.
 
-For structured documents, supported block types are `paragraph`, `heading`, `list_item`, `table`, and `table_candidate`. A `table_candidate` represents a model-detected table region whose OCR output did not expose explicit cells; it retains the raw text and model-provided geometry/confidence for human structuring and cannot be exported until converted into a real table. Table rows contain cell objects with string `text`, `row_span` and `col_span` from 1 to 32, optional `is_header`, and optional `confidence`. Invalid shapes and overlapping merge regions must fail validation rather than silently flattening or dropping content.
+For structured documents, supported block types are `paragraph`, `heading`, `list_item`, `table`, and `table_candidate`. A `table_candidate` represents a model-detected table region whose OCR output did not expose explicit cells; it retains the raw text and model-provided geometry/confidence for human structuring and cannot be exported until converted into a real table. Table rows contain cell objects with string `text`, `row_span` and `col_span` from 1 to 32, optional `is_header`, and optional `confidence`. List items may carry `list_type: "bullet" | "ordered"`; omitted values default to bullets for compatibility. Original source-page boundaries are preserved as page breaks in DOCX/PDF exports. Invalid shapes and overlapping merge regions must fail validation rather than silently flattening or dropping content.
 
 The editor must modify this structured document, preserve page/block order, and submit the reviewed version for export. Raw HTML is never rendered or executed. Explicit HTML `table` elements and Markdown tables with a valid separator row may be parsed into table cells; a pipe character in ordinary prose is not sufficient evidence of a table.
 
 ### Table export requirements
 
 - DOCX tables must be native editable Word table elements, not screenshots or HTML strings.
+- DOCX and PDF exports preserve page boundaries from the structured source document.
+- Ordered and bulleted list items remain distinct; PDF repeats/shades a table header only when the first row is explicitly marked as a header.
 - PDF tables must be searchable/selectable text with visible cell borders and repeated headers on multipage tables where supported.
 - Supported merged cells retain row/column spans.
 - Unicode font configuration is required. Correct Marathi/Hindi shaping still requires visual verification in the target PDF reader; a registered font alone is not proof of correct shaping.
