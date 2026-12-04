@@ -44,7 +44,17 @@ def _coerce_document(source: str | dict[str, Any] | Document) -> Document:
                     value = block.get("text")
                     if not isinstance(value, str):
                         raise ValueError("Text blocks must contain string text.")
-                    blocks.append(Block(type=kind, text=value, level=block.get("level"), bbox=block.get("bbox"), confidence=block.get("confidence")))
+                    list_type = block.get("list_type")
+                    if kind == "list_item" and list_type not in {None, "bullet", "ordered"}:
+                        raise ValueError("List item list_type must be bullet or ordered.")
+                    blocks.append(Block(
+                        type=kind,
+                        text=value,
+                        level=block.get("level"),
+                        list_type=list_type,
+                        bbox=block.get("bbox"),
+                        confidence=block.get("confidence"),
+                    ))
                 elif kind == "table":
                     table_data = block.get("table") or {}
                     rows = table_data.get("rows")
@@ -178,7 +188,7 @@ def _docx_bytes(document: Document) -> bytes:
                 if block.type == "heading":
                     paragraph.style = f"Heading {min(max(block.level or 1, 1), 6)}"
                 elif block.type == "list_item":
-                    paragraph.style = "List Bullet"
+                    paragraph.style = "List Number" if block.list_type == "ordered" else "List Bullet"
                 run = paragraph.add_run(line)
                 _set_run_font(run, font_name)
             continue
