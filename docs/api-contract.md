@@ -14,8 +14,10 @@ The implementation validates authentication, upload presence and size, content s
 Each page contains:
 - `page`: 1-based source page number
 - `text`: raw OCR-produced text/Markdown, retained for traceability and compatibility
-- `document`: canonical structured document draft, schema version `1.0`
+- `document`: page-level canonical structured document draft, schema version `1.0`
 - `review_required: true`
+
+The response also contains a top-level `document` with all page structures combined in original source order. Submit this combined document to `/api/export` after review.
 
 The canonical document model is JSON, not raw HTML. It represents pages, ordered blocks, headings, paragraphs, list items, and tables. A table contains rows and cells; each cell stores text, optional confidence, header status, and row/column spans. Page/block/table bounding boxes are optional and must remain null unless the OCR/layout engine supplies real coordinates. Never fabricate coordinates, confidence, table boundaries, or cell text.
 
