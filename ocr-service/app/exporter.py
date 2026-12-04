@@ -327,6 +327,7 @@ def _pdf_bytes(document: Document) -> bytes:
             continue
         if block.type != "table" or block.table is None:
             continue
+        ordered_list_number = 0
         data, spans = _pdf_table_grid(block.table.rows)
         data = [[Paragraph(escape(value), cell_style) if value else "" for value in row] for row in data]
         first_row_is_header = bool(block.table.rows) and all(
