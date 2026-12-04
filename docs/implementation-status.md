@@ -83,7 +83,7 @@ Do not use Colab as a permanent public worker. A Colab runtime is temporary and 
 - [x] Accept canonical structured JSON through the existing export operation; no third client-facing route added.
 - [x] Generate native editable DOCX tables from structured table blocks.
 - [x] Generate bordered, searchable PDF table text and preserve supported spans (visual Indic shaping remains unverified).
-- [x] Add parser/API/DOCX regression coverage; CI passed 38 tests and PHP syntax validation on commit `208a22cfe825738e5c68be2fd5b908cc0d7242f2`.
+- [x] Add parser/API/DOCX regression coverage; CI passed 42 tests and PHP syntax validation on commit `db7b46e0e17358ad6796c36b504bc379cfd0525c` (2 upstream deprecation warnings remain).
 - [ ] Validate Bodhan's table region detection and per-cell recognition on genuine client handwriting. The adapter now consumes model-provided Table layout blocks and HTML/Markdown cell structure, but accuracy and completeness on the client's samples remain unmeasured.
 - [ ] Table cell editing UI is outside this backend/AI repository scope; the API now has a structured representation the client can edit and submit.
 - [ ] Add real-image table benchmark samples and independently verified cell-level ground truth.
