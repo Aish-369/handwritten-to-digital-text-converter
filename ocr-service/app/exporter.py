@@ -178,35 +178,43 @@ def _docx_bytes(document: Document) -> bytes:
     return output.getvalue()
 
 
-def _pdf_table_grid(rows: list[list[Any]]) -> tuple[list[list[Any]], list[tuple[str, tuple[int, int], tuple[int, int]]]]:
-    """Expand structured cells into a rectangular ReportLab grid with merge spans."""
+def _pdf_table_grid(rows: list[list[Any]]) -> tuple[list[list[str]], list[tuple[str, tuple[int, int], tuple[int, int]]]]:
+    """Expand structured cells into a rectangular grid and validate merge geometry."""
     row_count = len(rows)
-    col_count = max((sum(max(1, cell.col_span) for cell in row) for row in rows), default=0)
-    if row_count < 1 or col_count < 1 or col_count > 128:
+    if row_count < 1:
         raise ValueError("Table dimensions are invalid or exceed supported limits.")
-    grid: list[list[Any]] = [["" for _ in range(col_count)] for _ in range(row_count)]
-    spans: list[tuple[str, tuple[int, int], tuple[int, int]]] = []
     occupied: set[tuple[int, int]] = set()
+    placements: list[tuple[int, int, Any, int, int]] = []
+    col_count = 0
     for row_index, row in enumerate(rows):
         col_index = 0
         for cell in row:
-            while col_index < col_count and (row_index, col_index) in occupied:
+            row_span = int(cell.row_span)
+            col_span = int(cell.col_span)
+            if not (1 <= row_span <= 32 and 1 <= col_span <= 32):
+                raise ValueError("Table cell spans must be between 1 and 32.")
+            while (row_index, col_index) in occupied:
                 col_index += 1
-            if col_index >= col_count:
-                raise ValueError("Table row contains more cells than its declared grid.")
-            if row_index + cell.row_span > row_count or col_index + cell.col_span > col_count:
+            end_row = row_index + row_span - 1
+            end_col = col_index + col_span - 1
+            if end_row >= row_count:
                 raise ValueError("Merged cell span exceeds the table grid.")
-            end_row = row_index + cell.row_span - 1
-            end_col = col_index + cell.col_span - 1
             if any((rr, cc) in occupied for rr in range(row_index, end_row + 1) for cc in range(col_index, end_col + 1)):
                 raise ValueError("Overlapping merged table cells are not supported.")
-            grid[row_index][col_index] = cell.text
-            if end_row > row_index or end_col > col_index:
-                spans.append(("SPAN", (col_index, row_index), (end_col, end_row)))
+            placements.append((row_index, col_index, cell, end_row, end_col))
             for rr in range(row_index, end_row + 1):
                 for cc in range(col_index, end_col + 1):
                     occupied.add((rr, cc))
+            col_count = max(col_count, end_col + 1)
             col_index = end_col + 1
+    if col_count < 1 or col_count > 128:
+        raise ValueError("Table dimensions are invalid or exceed supported limits.")
+    grid: list[list[str]] = [["" for _ in range(col_count)] for _ in range(row_count)]
+    spans: list[tuple[str, tuple[int, int], tuple[int, int]]] = []
+    for row_index, col_index, cell, end_row, end_col in placements:
+        grid[row_index][col_index] = cell.text
+        if end_row > row_index or end_col > col_index:
+            spans.append(("SPAN", (col_index, row_index), (end_col, end_row)))
     return grid, spans
 
 
