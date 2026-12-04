@@ -146,3 +146,21 @@ def test_unresolved_bodhan_table_candidate_cannot_be_exported():
     )
     with pytest.raises(ValueError, match="human cell/row structuring"):
         generate_documents(document_to_dict(parsed), ["docx"])
+
+
+
+def test_merge_span_beyond_table_bounds_is_rejected():
+    import pytest
+
+    invalid = {
+        "schema_version": "1.0",
+        "pages": [{
+            "page_number": 1,
+            "blocks": [{
+                "type": "table",
+                "table": {"rows": [[{"text": "header", "row_span": 2}, {"text": "value"}]]}
+            }]
+        }]
+    }
+    with pytest.raises(ValueError, match="exceeds the table grid"):
+        generate_documents(invalid, ["docx"])
