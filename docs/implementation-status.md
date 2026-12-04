@@ -91,7 +91,7 @@ Do not use Colab as a permanent public worker. A Colab runtime is temporary and 
 - [x] Add standalone CER/WER scoring helper and tests; empty/failed outputs remain counted.
 - [ ] Execute the Colab notebook on a free GPU and report actual per-language baseline results; no baseline has been fabricated or run in this session.
 - [ ] Verify PDF merged-cell layout, multipage repeat headers, and Marathi/Hindi glyph shaping in target readers.
-- [ ] Add PHP-to-worker integration test using a local test worker.
+- [x] Add PHP-to-worker integration tests using a local deterministic mock worker (upload forwarding, JSON export forwarding, and approval rejection).
 
 **Do not overstate this milestone:** The structured representation and exporter paths are implemented and CI-tested. That does not prove the OCR model can visually detect handwritten tables. It also does not prove real Bodhan OCR accuracy, PHP-worker integration, or production readiness.
 
@@ -112,9 +112,9 @@ Do not use Colab as a permanent public worker. A Colab runtime is temporary and 
 - [x] Preserve ordered versus bulleted list metadata in the canonical document model and DOCX/PDF export.
 - [x] Repeat/shade PDF table headers only when the first row is explicitly marked as a header.
 - [x] Add regression tests for DOCX page breaks and ordered/bulleted list styles.
-- [ ] Run CI on the current branch head and inspect all test results.
+- [x] Run CI on the current branch head and inspect all test results.
 - [ ] Verify generated Marathi/Hindi PDF and DOCX visually in target readers.
-- [ ] Verify live PHP-to-worker integration and real Bodhan inference with approved handwriting samples.
+- [ ] Verify live PHP-to-worker integration against the actual Python worker and real Bodhan inference with approved handwriting samples.
 - [ ] Confirm model and font licensing, private storage/retention, and production deployment controls.
 
 These formatting changes improve structure preservation in generated documents, but they do not certify visual Indic shaping or real OCR accuracy.
@@ -123,7 +123,11 @@ These formatting changes improve structure preservation in generated documents, 
 ## Latest CI result (2026-12-04)
 
 - [x] Pin worker dependencies to the versions resolved and tested by the CI environment.
+- [x] Fix PHP export forwarding to send `application/json` to the Python `ExportRequest`; multipart remains reserved for file uploads.
+- [x] Add real PHP built-in-server + mock-worker integration coverage to CI.
 - [x] Use the current PyMuPDF module import in the worker and regression tests.
-- [x] Latest branch-head CI run 47261985290: **55 Python tests passed, 1 warning**; PHP syntax check passed.
+- [x] Earlier branch-head CI run 47261985290: **55 Python tests passed, 1 warning**; PHP syntax check passed.
+- [x] Integration test initially exposed PHP sending export data as multipart while the worker expects JSON; fixed in commit `46b9de332315d9f8a8abdf158a01493c665beea6`.
+- [x] Latest CI run 47264414045: **58 Python tests passed, 1 warning**; PHP syntax check passed.
 - [ ] The remaining pytest warning is Starlette TestClient/httpx deprecation; GitHub Actions also emits Node 20 deprecation notices for existing setup actions.
-- [ ] CI uses mocked OCR for API/export tests; this result is not a real Bodhan inference or live PHP-to-worker test.
+- [ ] CI integration uses a deterministic mock worker. It verifies PHP HTTP/upload/JSON forwarding, not live Python-worker deployment or Bodhan inference.
