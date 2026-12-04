@@ -63,7 +63,7 @@ def test_pdf_export_requires_explicit_unicode_font(monkeypatch, tmp_path):
 
 
 def test_pdf_total_render_pixel_budget_is_enforced(monkeypatch):
-    import fitz
+    import pymupdf as fitz
 
     monkeypatch.setattr("app.main.WORKER_TOKEN", "test-secret")
     pdf = fitz.open()
@@ -213,7 +213,7 @@ def test_markdown_table_parser_preserves_paragraphs_and_cells():
     ]
 
 def test_pdf_partial_rendered_pages_are_closed_when_later_page_exceeds_limit(monkeypatch):
-    import fitz
+    import pymupdf as fitz
     import pytest
     from PIL import Image
     from fastapi import HTTPException
