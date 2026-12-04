@@ -87,6 +87,25 @@ The PHP API is not automatically hosted by the Gradio Space. A shared client app
 
 The current FastAPI worker remains a separate service. Do not expose its internal endpoints directly to the browser or assume a Gradio Space is a drop-in replacement for the FastAPI worker.
 
+## Windows browser acceptance test cases
+
+Run these against the deployed Space from a clean Windows 10/11 machine in current Edge and Chrome. These are release gates, not claims that the tests have already passed.
+
+| Test | Expected result |
+|---|---|
+| Open the Space URL in Edge and Chrome | Page loads without installing software or browser extensions |
+| Upload JPG and PNG | Browser picker accepts supported image files; unsupported types receive a clear message |
+| Upload a multi-page PDF | Pages are processed in order; page-limit errors are explicit |
+| Use filenames containing spaces, Marathi/Hindi characters, and parentheses | Upload succeeds; no path or encoding error |
+| Process a large/invalid image or damaged PDF | A bounded, readable error is shown; browser does not remain in an endless loading state |
+| Review recognized Devanagari text | Marathi/Hindi characters remain Unicode text and are editable |
+| Export PDF and DOCX | Browser downloads actual files; no Linux path is shown to the user |
+| Open exports in Windows Word and Edge PDF viewer | Text is selectable/searchable; glyphs, matras, conjuncts, page breaks, and tables are visually checked |
+| Refresh or run a second job | No previous user's document or text appears in the next session |
+| Interrupt a request | Temporary files are cleaned up and the UI recovers with a clear error |
+
+The browser tests must use synthetic or client-approved non-sensitive pages until privacy, retention, and access controls are agreed. Do not test by uploading confidential notebooks to a public Space.
+
 ## Windows client requirements
 
 - Works in current Microsoft Edge and Google Chrome on Windows 10/11.
