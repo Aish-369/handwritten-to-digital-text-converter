@@ -203,20 +203,27 @@ def _pdf_bytes(document: Document) -> bytes:
         col_count = max(sum(max(1, cell.col_span) for cell in row) for row in rows)
         data: list[list[Any]] = []
         spans: list[tuple[str, tuple[int, int], tuple[int, int]]] = []
+        occupied: set[tuple[int, int]] = set()
         for row_index, row in enumerate(rows):
             output_row: list[Any] = []
             col_index = 0
             for cell in row:
-                while col_index < col_count and any(
-                    r <= row_index and c == col_index and (r, c) in occupied
-                    for r in range(row_count) for c in range(col_count)
-                ):
+                while col_index < col_count and (row_index, col_index) in occupied:
+                    output_row.append("")
                     col_index += 1
+                if col_index >= col_count:
+                    raise ValueError("Table row contains more cells than its declared grid.")
+                end_row = min(row_count - 1, row_index + cell.row_span - 1)
+                end_col = min(col_count - 1, col_index + cell.col_span - 1)
                 output_row.append(Paragraph(escape(cell.text), cell_style))
-                if cell.row_span > 1 or cell.col_span > 1:
-                    spans.append(("SPAN", (col_index, row_index), (min(col_count - 1, col_index + cell.col_span - 1), min(row_count - 1, row_index + cell.row_span - 1))))
-                col_index += cell.col_span
-            output_row.extend([""] * (col_count - len(output_row)))
+                if end_row > row_index or end_col > col_index:
+                    spans.append(("SPAN", (col_index, row_index), (end_col, end_row)))
+                for rr in range(row_index, end_row + 1):
+                    for cc in range(col_index, end_col + 1):
+                        occupied.add((rr, cc))
+                col_index = end_col + 1
+            while len(output_row) < col_count:
+                output_row.append("")
             data.append(output_row)
         table = PDFTable(data, repeatRows=1, hAlign="LEFT", splitByRow=1)
         commands = [
