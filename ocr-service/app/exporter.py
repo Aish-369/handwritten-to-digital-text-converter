@@ -200,7 +200,7 @@ def _pdf_table_grid(rows: list[list[Any]]) -> tuple[list[list[Any]], list[tuple[
             end_col = col_index + cell.col_span - 1
             if any((rr, cc) in occupied for rr in range(row_index, end_row + 1) for cc in range(col_index, end_col + 1)):
                 raise ValueError("Overlapping merged table cells are not supported.")
-            grid[row_index][col_index] = Paragraph(escape(cell.text), cell_style)
+            grid[row_index][col_index] = cell.text
             if end_row > row_index or end_col > col_index:
                 spans.append(("SPAN", (col_index, row_index), (end_col, end_row)))
             for rr in range(row_index, end_row + 1):
@@ -251,6 +251,7 @@ def _pdf_bytes(document: Document) -> bytes:
         if block.type != "table" or block.table is None:
             continue
         data, spans = _pdf_table_grid(block.table.rows)
+        data = [[Paragraph(escape(value), cell_style) if value else "" for value in row] for row in data]
         table = PDFTable(data, repeatRows=1, hAlign="LEFT", splitByRow=1)
         commands = [
             ("GRID", (0, 0), (-1, -1), 0.5, colors.black),
