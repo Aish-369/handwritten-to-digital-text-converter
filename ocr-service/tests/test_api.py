@@ -107,3 +107,81 @@ def test_export_returns_generated_docx(client, monkeypatch):
     assert response.status_code == 200
     assert response.json()["status"] == "generated"
     assert response.json()["files"][0]["format"] == "docx"
+
+
+
+def test_export_accepts_canonical_structured_document(client, monkeypatch):
+    captured = {}
+    def fake_generate(source, formats):
+        captured["source"] = source
+        captured["formats"] = formats
+        return [{
+            "format": "docx",
+            "filename": "documind-output.docx",
+            "mime_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "content_base64": "dGVzdA==",
+        }]
+
+    monkeypatch.setattr(main, "generate_documents", fake_generate)
+    structured = {
+        "schema_version": "1.0",
+        "pages": [{
+            "page_number": 1,
+            "blocks": [{
+                "type": "table",
+                "table": {"rows": [[
+                    {"text": "नाव", "is_header": True},
+                    {"text": "गुण", "is_header": True}
+                ], [
+                    {"text": "अमित"},
+                    {"text": "90"}
+                ]]}
+            }]
+        }]
+    }
+    response = client.post(
+        "/internal/export",
+        headers=auth(),
+        json={"document": structured, "formats": ["docx"], "approved": True},
+    )
+    assert response.status_code == 200
+    assert captured["source"] == structured
+    assert captured["formats"] == ["docx"]
+
+
+
+def test_ocr_response_contains_combined_ordered_structured_pages(client, monkeypatch):
+    from PIL import Image
+
+    monkeypatch.setattr(
+        main,
+        "_images_from_upload",
+        lambda raw, filename, content_type: [
+            Image.new("RGB", (8, 8), "white"),
+            Image.new("RGB", (8, 8), "white"),
+        ],
+    )
+    monkeypatch.setattr(
+        main.ocr_engine,
+        "recognize",
+        lambda image, image_label: {
+            "text": f"recognized {image_label}",
+            "source": "test-adapter",
+            "review_required": True,
+            "page_width": 8,
+            "page_height": 8,
+        },
+    )
+    response = client.post(
+        "/internal/ocr",
+        headers=auth(),
+        data={"original_filename": "two-pages.pdf", "content_type": "application/pdf"},
+        files={"file": ("two-pages.pdf", b"%PDF-1.7 test", "application/pdf")},
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert [page["page"] for page in payload["pages"]] == [1, 2]
+    assert [page["page_number"] for page in payload["document"]["pages"]] == [1, 2]
+    assert [
+        page["blocks"][0]["text"] for page in payload["document"]["pages"]
+    ] == ["recognized page-1", "recognized page-2"]

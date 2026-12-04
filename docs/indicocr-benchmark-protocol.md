@@ -1,6 +1,6 @@
 # DocuMind IndicOCR benchmark protocol
 
-This benchmark is an evaluation harness, not a claim that OCR is accurate or production-ready.
+This benchmark is an evaluation harness, not a claim that OCR is accurate or production-ready. Run `notebooks/documind_bodhan_benchmark.ipynb` in Colab for the pinned snapshot workflow. The standalone scoring helpers are in `ocr-service/benchmark_metrics.py`.
 
 ## Objective
 
@@ -32,7 +32,7 @@ Each ground-truth text file must contain the exact human-verified transcription 
 
 ## Reproducibility requirements
 
-1. Record the Hugging Face model repository and exact snapshot commit.
+1. Record the Hugging Face model repository and exact snapshot commit. The current notebook pins `cd50d301d0e17e8ecb32fc49c8ccbd7914dcfc25`.
 2. Record Python, PyTorch, Transformers, CUDA, GPU name, and package versions.
 3. Record image dimensions and inference duration per sample.
 4. Save raw model output unchanged as UTF-8.
@@ -82,3 +82,8 @@ No universal accuracy threshold is assumed in this protocol. Agree thresholds wi
 - A successful import or model load is not proof of handwriting accuracy.
 - A benchmark on a small sample is not proof of generalization to unseen writers.
 - Colab sessions are temporary and are not a production inference server.
+
+
+## Model license and hosted-service gate
+
+The current IndicOCR model card describes the Indic Open Model License v1.0. It states that running inference and self-hosting are no-cost, but hosting the model as an API or hosted service that other people or companies call directly requires Bodhan AI's written sign-off unless a stated exception applies. Before DocuMind exposes a client-accessible hosted OCR service, obtain and retain written confirmation that the intended client deployment is permitted. Do not interpret "free weights" as automatic permission for every hosted-service arrangement. Review the full license, not only the plain-language summary.

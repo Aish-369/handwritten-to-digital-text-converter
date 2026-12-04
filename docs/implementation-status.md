@@ -69,3 +69,37 @@ Do not use Colab as a permanent public worker. A Colab runtime is temporary and 
 - The current automated tests validate worker behavior and DOCX text extraction, but do not run Bodhan inference or the PHP-to-worker path.
 - PDF generation code embeds a configured TTF, but ReportLab TTF embedding alone does not establish correct Indic shaping. Verify with actual Marathi/Hindi sample PDFs in target readers before claiming support.
 - The current implementation is backend-only. No client frontend is included in this scope.
+
+
+## Structured document and table work in progress (2026-12-03)
+
+- [x] Add schema-versioned canonical document dataclasses for pages, ordered blocks, tables, and cells.
+- [x] Parse explicit HTML table structures and Markdown tables with a valid separator row.
+- [x] Consume Bodhan's per-block layout JSON: use the model's `Table` label, reading order, bounding box, and confidence instead of relying only on flattened page Markdown.
+- [x] Retain detected table regions without explicit cell structure as `table_candidate`; export rejects unresolved candidates rather than inventing rows or columns.
+- [x] Do not infer a table from a pipe character in ordinary paragraph text.
+- [x] Preserve HTML table header and rowspan/colspan metadata when explicitly present.
+- [x] Return canonical structured page data alongside raw OCR text from the internal worker.
+- [x] Accept canonical structured JSON through the existing export operation; no third client-facing route added.
+- [x] Generate native editable DOCX tables from structured table blocks.
+- [x] Generate bordered, searchable PDF table text and preserve supported spans (visual Indic shaping remains unverified).
+- [x] Add parser/API/DOCX regression coverage; CI passed 52 Python tests and PHP syntax validation on commit `acea6b9e36d9b489f26d2aefbd79f02934a0682b` (2 upstream deprecation warnings remain). The latest rowspan-grid regression additions are running in CI separately.
+- [ ] Validate Bodhan's table region detection and per-cell recognition on genuine client handwriting. The adapter now consumes model-provided Table layout blocks and HTML/Markdown cell structure, but accuracy and completeness on the client's samples remain unmeasured.
+- [ ] Table cell editing UI is outside this backend/AI repository scope; the API now has a structured representation the client can edit and submit.
+- [ ] Add real-image table benchmark samples and independently verified cell-level ground truth.
+- [x] Add pinned Colab benchmark notebook for Bodhan snapshot `cd50d301d0e17e8ecb32fc49c8ccbd7914dcfc25`, with private dataset manifest, raw output retention, and per-language sample counts.
+- [x] Add standalone CER/WER scoring helper and tests; empty/failed outputs remain counted.
+- [ ] Execute the Colab notebook on a free GPU and report actual per-language baseline results; no baseline has been fabricated or run in this session.
+- [ ] Verify PDF merged-cell layout, multipage repeat headers, and Marathi/Hindi glyph shaping in target readers.
+- [ ] Add PHP-to-worker integration test using a local test worker.
+
+**Do not overstate this milestone:** The structured representation and exporter paths are implemented and CI-tested. That does not prove the OCR model can visually detect handwritten tables. It also does not prove real Bodhan OCR accuracy, PHP-worker integration, or production readiness.
+
+
+## Additional table-export hardening (2026-12-03)
+
+- [x] Correct PDF merged-cell grid placement so colspan cells occupy their real columns.
+- [x] Calculate table width when prior-row rowspan cells occupy columns in later rows.
+- [x] Reject row/column spans that exceed table bounds.
+- [x] Add PDF grid and DOCX rowspan regression tests.
+- [ ] Re-run CI on the latest branch head and confirm all tests pass.
