@@ -45,7 +45,7 @@ Internal OCR and document-worker interfaces are not public client APIs.
 
 ## Development
 
-The implementation will be added in small, testable steps. See [Architecture](docs/architecture.md) and [API contract](docs/api-contract.md) for the initial design.
+The implementation will be added in small, testable steps. See [Architecture](docs/architecture.md), [API contract](docs/api-contract.md), and the [Client Handover Guide](docs/client-handover-guide.md) for setup, request/response examples, structured document rules, formatting, privacy, and release acceptance.
 
 ## License
 
