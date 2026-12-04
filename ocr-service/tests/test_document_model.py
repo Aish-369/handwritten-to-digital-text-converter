@@ -219,3 +219,16 @@ def test_pdf_table_grid_accounts_for_rowspan_occupied_columns():
     ])
     assert grid == [["vertical", "top", ""], ["", "middle", "right"]]
     assert spans == [("SPAN", (0, 0), (0, 1))]
+
+
+
+def test_docx_table_grid_accounts_for_rowspan_and_following_cells():
+    parsed = parse_ocr_text(
+        "<table><tr><td rowspan='2'>vertical</td><td>top</td></tr>"
+        "<tr><td>middle</td><td>right</td></tr></table>"
+    )
+    artifact = generate_documents(document_to_dict(parsed), ["docx"])[0]
+    word = WordDocument(BytesIO(base64.b64decode(artifact["content_base64"])))
+    table = word.tables[0]
+    assert len(table.columns) == 3
+    assert [table.cell(1, col).text for col in range(3)] == ["vertical", "middle", "right"]
