@@ -178,6 +178,38 @@ def _docx_bytes(document: Document) -> bytes:
     return output.getvalue()
 
 
+def _pdf_table_grid(rows: list[list[Any]]) -> tuple[list[list[Any]], list[tuple[str, tuple[int, int], tuple[int, int]]]]:
+    """Expand structured cells into a rectangular ReportLab grid with merge spans."""
+    row_count = len(rows)
+    col_count = max((sum(max(1, cell.col_span) for cell in row) for row in rows), default=0)
+    if row_count < 1 or col_count < 1 or col_count > 128:
+        raise ValueError("Table dimensions are invalid or exceed supported limits.")
+    grid: list[list[Any]] = [["" for _ in range(col_count)] for _ in range(row_count)]
+    spans: list[tuple[str, tuple[int, int], tuple[int, int]]] = []
+    occupied: set[tuple[int, int]] = set()
+    for row_index, row in enumerate(rows):
+        col_index = 0
+        for cell in row:
+            while col_index < col_count and (row_index, col_index) in occupied:
+                col_index += 1
+            if col_index >= col_count:
+                raise ValueError("Table row contains more cells than its declared grid.")
+            if row_index + cell.row_span > row_count or col_index + cell.col_span > col_count:
+                raise ValueError("Merged cell span exceeds the table grid.")
+            end_row = row_index + cell.row_span - 1
+            end_col = col_index + cell.col_span - 1
+            if any((rr, cc) in occupied for rr in range(row_index, end_row + 1) for cc in range(col_index, end_col + 1)):
+                raise ValueError("Overlapping merged table cells are not supported.")
+            grid[row_index][col_index] = Paragraph(escape(cell.text), cell_style)
+            if end_row > row_index or end_col > col_index:
+                spans.append(("SPAN", (col_index, row_index), (end_col, end_row)))
+            for rr in range(row_index, end_row + 1):
+                for cc in range(col_index, end_col + 1):
+                    occupied.add((rr, cc))
+            col_index = end_col + 1
+    return grid, spans
+
+
 def _pdf_bytes(document: Document) -> bytes:
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
@@ -218,35 +250,7 @@ def _pdf_bytes(document: Document) -> bytes:
             continue
         if block.type != "table" or block.table is None:
             continue
-        rows = block.table.rows
-        row_count = len(rows)
-        col_count = max(sum(max(1, cell.col_span) for cell in row) for row in rows)
-        data: list[list[Any]] = []
-        spans: list[tuple[str, tuple[int, int], tuple[int, int]]] = []
-        occupied: set[tuple[int, int]] = set()
-        for row_index, row in enumerate(rows):
-            output_row: list[Any] = []
-            col_index = 0
-            for cell in row:
-                while col_index < col_count and (row_index, col_index) in occupied:
-                    output_row.append("")
-                    col_index += 1
-                if col_index >= col_count:
-                    raise ValueError("Table row contains more cells than its declared grid.")
-                if row_index + cell.row_span > row_count or col_index + cell.col_span > col_count:
-                    raise ValueError("Merged cell span exceeds the table grid.")
-                end_row = row_index + cell.row_span - 1
-                end_col = col_index + cell.col_span - 1
-                output_row.append(Paragraph(escape(cell.text), cell_style))
-                if end_row > row_index or end_col > col_index:
-                    spans.append(("SPAN", (col_index, row_index), (end_col, end_row)))
-                for rr in range(row_index, end_row + 1):
-                    for cc in range(col_index, end_col + 1):
-                        occupied.add((rr, cc))
-                col_index = end_col + 1
-            while len(output_row) < col_count:
-                output_row.append("")
-            data.append(output_row)
+        data, spans = _pdf_table_grid(block.table.rows)
         table = PDFTable(data, repeatRows=1, hAlign="LEFT", splitByRow=1)
         commands = [
             ("GRID", (0, 0), (-1, -1), 0.5, colors.black),
