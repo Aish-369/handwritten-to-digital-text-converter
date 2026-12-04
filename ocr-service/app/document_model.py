@@ -36,6 +36,7 @@ class Block:
     items: list[str] = field(default_factory=list)
     table: Table | None = None
     bbox: list[float] | None = None
+    confidence: float | None = None
 
 
 @dataclass
@@ -226,6 +227,74 @@ def parse_ocr_text(text: str, page_number: int = 1) -> Document:
     return Document(
         schema_version="1.0",
         pages=[Page(page_number=page_number, blocks=blocks)],
+    )
+
+
+def parse_bodhan_output(markdown: str, blocks: list[Any] | None, page_number: int = 1) -> Document:
+    """Build canonical blocks from Bodhan's actual per-layout-block JSON when available.
+
+    Bodhan marks table regions with label='Table' and supplies bbox_xyxy/confidence.
+    Only a table region whose recognized text contains explicit HTML/Markdown cell
+    structure becomes an editable table. A table-labelled region without cells is
+    retained as a table_candidate for human structuring; rows and columns are never
+    guessed from plain text.
+    """
+    if not blocks:
+        return parse_ocr_text(markdown, page_number=page_number)
+
+    canonical: list[Block] = []
+    for raw in sorted(blocks, key=lambda item: int(
+        item.get("order", 0) if isinstance(item, dict) else getattr(item, "order", 0)
+    )):
+        if isinstance(raw, dict):
+            get = raw.get
+        else:
+            get = lambda key, default=None: getattr(raw, key, default)
+        label = str(get("label", ""))
+        block_text = get("text", "")
+        block_text = block_text if isinstance(block_text, str) else ""
+        bbox = get("bbox_xyxy", None)
+        if not isinstance(bbox, list) or len(bbox) != 4:
+            bbox = None
+        else:
+            bbox = [float(value) for value in bbox]
+        try:
+            confidence = float(get("conf", 0.0))
+        except (TypeError, ValueError):
+            confidence = None
+
+        if label.casefold() == "table":
+            parsed = parse_ocr_text(block_text, page_number=page_number)
+            table_blocks = [item for item in parsed.pages[0].blocks if item.type == "table" and item.table]
+            if len(table_blocks) == 1:
+                table_block = table_blocks[0]
+                table_block.bbox = bbox
+                table_block.confidence = confidence
+                table_block.table.bbox = bbox
+                table_block.table.confidence = confidence
+                canonical.append(table_block)
+            else:
+                canonical.append(Block(
+                    type="table_candidate",
+                    text=block_text,
+                    bbox=bbox,
+                    confidence=confidence,
+                ))
+            continue
+
+        if not block_text.strip():
+            continue
+        if label in {"Title", "Section-title", "Sub-section-title", "Sub-sub-section-title", "Chapter-title"}:
+            canonical.append(Block(type="heading", text=block_text, level=1, bbox=bbox, confidence=confidence))
+        elif label == "List":
+            canonical.append(Block(type="list_item", text=block_text, bbox=bbox, confidence=confidence))
+        else:
+            canonical.append(Block(type="paragraph", text=block_text, bbox=bbox, confidence=confidence))
+
+    return Document(
+        schema_version="1.0",
+        pages=[Page(page_number=page_number, blocks=canonical)],
+        source_format="bodhan-blocks",
     )
 
 
