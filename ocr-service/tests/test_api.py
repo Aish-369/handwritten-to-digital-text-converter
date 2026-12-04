@@ -147,3 +147,41 @@ def test_export_accepts_canonical_structured_document(client, monkeypatch):
     assert response.status_code == 200
     assert captured["source"] == structured
     assert captured["formats"] == ["docx"]
+
+
+
+def test_ocr_response_contains_combined_ordered_structured_pages(client, monkeypatch):
+    from PIL import Image
+
+    monkeypatch.setattr(
+        main,
+        "_images_from_upload",
+        lambda raw, filename, content_type: [
+            Image.new("RGB", (8, 8), "white"),
+            Image.new("RGB", (8, 8), "white"),
+        ],
+    )
+    monkeypatch.setattr(
+        main.ocr_engine,
+        "recognize",
+        lambda image, image_label: {
+            "text": f"recognized {image_label}",
+            "source": "test-adapter",
+            "review_required": True,
+            "page_width": 8,
+            "page_height": 8,
+        },
+    )
+    response = client.post(
+        "/internal/ocr",
+        headers=auth(),
+        data={"original_filename": "two-pages.pdf", "content_type": "application/pdf"},
+        files={"file": ("two-pages.pdf", b"%PDF-1.7 test", "application/pdf")},
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert [page["page"] for page in payload["pages"]] == [1, 2]
+    assert [page["page_number"] for page in payload["document"]["pages"]] == [1, 2]
+    assert [
+        page["blocks"][0]["text"] for page in payload["document"]["pages"]
+    ] == ["recognized page-1", "recognized page-2"]
