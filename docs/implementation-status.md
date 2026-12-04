@@ -118,3 +118,12 @@ Do not use Colab as a permanent public worker. A Colab runtime is temporary and 
 - [ ] Confirm model and font licensing, private storage/retention, and production deployment controls.
 
 These formatting changes improve structure preservation in generated documents, but they do not certify visual Indic shaping or real OCR accuracy.
+
+
+## Latest CI result (2026-12-04)
+
+- [x] Pin worker dependencies to the versions resolved and tested by the CI environment.
+- [x] Use the current PyMuPDF module import in the worker and regression tests.
+- [x] Latest branch-head CI run 47261985290: **55 Python tests passed, 1 warning**; PHP syntax check passed.
+- [ ] The remaining pytest warning is Starlette TestClient/httpx deprecation; GitHub Actions also emits Node 20 deprecation notices for existing setup actions.
+- [ ] CI uses mocked OCR for API/export tests; this result is not a real Bodhan inference or live PHP-to-worker test.
