@@ -20,7 +20,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .bodhan import BodhanIndicOCR, OCRNotConfigured
 from .exporter import ExportConfigurationError, generate_documents
-from .document_model import document_to_dict, parse_ocr_text
+from .document_model import document_to_dict, parse_bodhan_output
 
 MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_MB", "15")) * 1024 * 1024
 MAX_PDF_PAGES = int(os.getenv("MAX_PDF_PAGES", "20"))
@@ -122,7 +122,7 @@ async def run_ocr(
             for index, image in enumerate(images, start=1):
                 pages.append({
                     "page": index,
-                    **(lambda result: {**result, "document": document_to_dict(parse_ocr_text(result["text"], page_number=index))})(
+                    **(lambda result: {**result, "document": document_to_dict(parse_bodhan_output(result["text"], result.get("blocks"), page_number=index))})(
                         await run_in_threadpool(ocr_engine.recognize, image, image_label=f"page-{index}")
                     ),
                 })
