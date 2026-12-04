@@ -164,3 +164,23 @@ def test_merge_span_beyond_table_bounds_is_rejected():
     }
     with pytest.raises(ValueError, match="exceeds the table grid"):
         generate_documents(invalid, ["docx"])
+
+
+
+def test_docx_export_preserves_supported_rowspan_merge():
+    parsed = parse_ocr_text(
+        "<table><tr><th rowspan='2'>Name</th><th>Marks</th></tr>"
+        "<tr><td>90</td></tr></table>"
+    )
+    artifact = generate_documents(document_to_dict(parsed), ["docx"])[0]
+    word = WordDocument(BytesIO(base64.b64decode(artifact["content_base64"])))
+    table = word.tables[0]
+    assert table.cell(0, 0).text == "Name"
+    assert table.cell(1, 0).text == "Name"
+    assert table.cell(0, 1).text == "Marks"
+    assert table.cell(1, 1).text == "90"
+
+
+def test_html_table_br_is_preserved_as_cell_line_break():
+    parsed = parse_ocr_text("<table><tr><td>first<br/>second</td></tr></table>")
+    assert _table_blocks(parsed)[0].table.rows[0][0].text == "first\nsecond"
