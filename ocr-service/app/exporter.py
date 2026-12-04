@@ -301,18 +301,28 @@ def _pdf_bytes(document: Document) -> bytes:
     body = ParagraphStyle("DocuMindBody", fontName=font_name, fontSize=10.5, leading=16, wordWrap="CJK", splitLongWords=1, spaceAfter=6)
     cell_style = ParagraphStyle("DocuMindCell", parent=body, fontSize=9, leading=13, spaceAfter=0)
     story: list[Any] = []
+    ordered_list_number = 0
 
     for block in _iter_blocks(document):
         if block.type == "page_break":
+            ordered_list_number = 0
             story.append(PageBreak())
             continue
         if block.type in {"paragraph", "heading", "list_item"}:
             value = block.text or ""
             style = body
             if block.type == "heading":
+                ordered_list_number = 0
                 style = ParagraphStyle(f"DocuMindHeading{block.level or 1}", parent=body, fontSize=14, leading=18, spaceBefore=8, spaceAfter=6)
             if block.type == "list_item":
-                value = "• " + value
+                if block.list_type == "ordered":
+                    ordered_list_number += 1
+                    value = f"{ordered_list_number}. {value}"
+                else:
+                    ordered_list_number = 0
+                    value = "• " + value
+            elif block.type != "list_item":
+                ordered_list_number = 0
             story.append(Paragraph(escape(value) if value else "&#160;", style))
             continue
         if block.type != "table" or block.table is None:
