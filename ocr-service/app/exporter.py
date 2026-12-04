@@ -1,96 +1,100 @@
-"""Unicode-aware document generation for human-approved OCR text."""
+"""Generate searchable PDF and native editable DOCX from canonical OCR blocks."""
 from __future__ import annotations
 
 import base64
 import io
 import os
-import re
 from pathlib import Path
 from typing import Any
 
-from docx import Document
+from docx import Document as WordDocument
 from docx.shared import Cm, Pt
 from docx.oxml.ns import qn
+
+from .document_model import Document, parse_ocr_text
 
 
 class ExportConfigurationError(RuntimeError):
     """Raised when a requested output cannot be generated safely."""
 
 
-def _parse_blocks(text: str) -> list[tuple[str, Any]]:
-    """Parse plain paragraphs and simple pipe-delimited Markdown tables.
-
-    Bodhan's Markdown is retained as source text until human review. This parser
-    only changes document layout; it never rewrites cell contents.
-    """
-    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
-    blocks: list[tuple[str, Any]] = []
-    paragraph: list[str] = []
-    table_rows: list[list[str]] = []
-
-    def flush_paragraph() -> None:
-        if paragraph:
-            value = "\n".join(paragraph)
-            if value.strip():
-                # Preserve approved leading/trailing spaces and line content.
-                # Only blank separator lines are layout, not document text.
-                blocks.append(("text", value))
-            paragraph.clear()
-
-    def flush_table() -> None:
-        if table_rows:
-            blocks.append(("table", table_rows.copy()))
-            table_rows.clear()
-
-    def split_row(line: str) -> list[str]:
-        value = line.strip().strip("|")
-        return [cell.strip() for cell in value.split("|")]
-
-    def is_table_row(line: str) -> bool:
-        return "|" in line and len(split_row(line)) >= 2
-
-    def is_separator(line: str) -> bool:
-        cells = split_row(line)
-        return len(cells) >= 2 and all(
-            re.fullmatch(r":?-{3,}:?", cell.replace(" ", "")) for cell in cells
-        )
-
-    index = 0
-    while index < len(lines):
-        line = lines[index]
-        if is_table_row(line):
-            flush_paragraph()
-            row = split_row(line)
-            if is_separator(line):
-                index += 1
-                continue
-            table_rows.append(row)
-            index += 1
-            continue
-        flush_table()
-        if line.strip():
-            paragraph.append(line)
-        else:
-            flush_paragraph()
-        index += 1
-
-    flush_table()
-    flush_paragraph()
-    return blocks
+def _coerce_document(source: str | dict[str, Any] | Document) -> Document:
+    if isinstance(source, Document):
+        return source
+    if isinstance(source, str):
+        return parse_ocr_text(source)
+    if not isinstance(source, dict) or source.get("schema_version") != "1.0":
+        raise ValueError("A schema_version 1.0 structured document or text is required.")
+    try:
+        pages = source["pages"]
+        if not isinstance(pages, list) or not pages:
+            raise ValueError("Structured document must contain at least one page.")
+        # Re-parse the JSON structure into the canonical dataclasses. Explicitly
+        # validate types and span ranges; never accept arbitrary HTML as markup.
+        from .document_model import Block, Cell, Page, Table
+        parsed_pages = []
+        for page in pages:
+            page_number = int(page["page_number"])
+            blocks = []
+            for block in page["blocks"]:
+                kind = block["type"]
+                if kind in {"paragraph", "heading", "list_item"}:
+                    value = block.get("text")
+                    if not isinstance(value, str):
+                        raise ValueError("Text blocks must contain string text.")
+                    blocks.append(Block(type=kind, text=value, level=block.get("level")))
+                elif kind == "table":
+                    table_data = block.get("table") or {}
+                    rows = table_data.get("rows")
+                    if not isinstance(rows, list) or not rows:
+                        raise ValueError("Table blocks must contain at least one row.")
+                    cells = []
+                    for row in rows:
+                        if not isinstance(row, list) or not row:
+                            raise ValueError("Table rows must contain cells.")
+                        cell_row = []
+                        for cell in row:
+                            value = cell.get("text")
+                            if not isinstance(value, str):
+                                raise ValueError("Table cell text must be a string.")
+                            row_span = int(cell.get("row_span", 1))
+                            col_span = int(cell.get("col_span", 1))
+                            if not (1 <= row_span <= 32 and 1 <= col_span <= 32):
+                                raise ValueError("Table cell spans must be between 1 and 32.")
+                            cell_row.append(Cell(
+                                text=value,
+                                row_span=row_span,
+                                col_span=col_span,
+                                is_header=bool(cell.get("is_header", False)),
+                                confidence=cell.get("confidence"),
+                            ))
+                        cells.append(cell_row)
+                    blocks.append(Block(type="table", table=Table(rows=cells, bbox=table_data.get("bbox"))))
+                else:
+                    raise ValueError(f"Unsupported document block type: {kind}")
+            parsed_pages.append(Page(page_number=page_number, blocks=blocks))
+        return Document(schema_version="1.0", pages=parsed_pages)
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError(f"Invalid structured document: {exc}") from exc
 
 
-def _set_cell_font(cell: Any, font_name: str, size: int, bold: bool = False) -> None:
-    for paragraph in cell.paragraphs:
-        for run in paragraph.runs:
-            run.font.name = font_name
-            run.font.size = Pt(size)
-            run.bold = bold
-            run._element.get_or_add_rPr().get_or_add_rFonts().set(qn("w:cs"), font_name)
+def _iter_blocks(document: Document):
+    for page in document.pages:
+        for block in page.blocks:
+            yield block
 
 
-def _docx_bytes(text: str) -> bytes:
-    document = Document()
-    section = document.sections[0]
+def _set_run_font(run: Any, font_name: str, size: int | None = None, bold: bool = False) -> None:
+    run.font.name = font_name
+    if size is not None:
+        run.font.size = Pt(size)
+    run.bold = bold
+    run._element.get_or_add_rPr().get_or_add_rFonts().set(qn("w:cs"), font_name)
+
+
+def _docx_bytes(document: Document) -> bytes:
+    word = WordDocument()
+    section = word.sections[0]
     section.page_width = Cm(21.0)
     section.page_height = Cm(29.7)
     section.top_margin = Cm(2.0)
@@ -99,47 +103,75 @@ def _docx_bytes(text: str) -> bytes:
     section.right_margin = Cm(2.0)
 
     font_name = os.getenv("DOCX_FONT_NAME", "Noto Sans Devanagari")
-    normal = document.styles["Normal"]
+    normal = word.styles["Normal"]
     normal.font.name = font_name
     normal.font.size = Pt(11)
     normal._element.get_or_add_rPr().get_or_add_rFonts().set(qn("w:cs"), font_name)
 
-    for kind, content in _parse_blocks(text):
-        if kind == "text":
-            for line in content.split("\n"):
-                paragraph = document.add_paragraph(line)
-                for run in paragraph.runs:
-                    run.font.name = font_name
-                    run._element.get_or_add_rPr().get_or_add_rFonts().set(qn("w:cs"), font_name)
-        else:
-            column_count = max(len(row) for row in content)
-            table = document.add_table(rows=0, cols=column_count)
-            table.style = "Table Grid"
-            for row_index, row in enumerate(content):
-                cells = table.add_row().cells
-                for col_index in range(column_count):
-                    cells[col_index].text = row[col_index] if col_index < len(row) else ""
-                    _set_cell_font(cells[col_index], font_name, 10, bold=(row_index == 0))
-            document.add_paragraph()
+    for block in _iter_blocks(document):
+        if block.type in {"paragraph", "heading", "list_item"}:
+            paragraph = word.add_paragraph()
+            if block.type == "heading":
+                paragraph.style = f"Heading {min(max(block.level or 1, 1), 6)}"
+            elif block.type == "list_item":
+                paragraph.style = "List Bullet"
+            run = paragraph.add_run(block.text or "")
+            _set_run_font(run, font_name)
+            continue
+
+        if block.type != "table" or block.table is None:
+            continue
+        rows = block.table.rows
+        row_count = len(rows)
+        col_count = max(sum(max(1, cell.col_span) for cell in row) for row in rows)
+        if row_count < 1 or col_count < 1 or col_count > 128:
+            raise ValueError("Table dimensions are invalid or exceed supported limits.")
+        table = word.add_table(rows=row_count, cols=col_count)
+        table.style = "Table Grid"
+        occupied: set[tuple[int, int]] = set()
+        for row_index, row in enumerate(rows):
+            col_index = 0
+            for cell_data in row:
+                while (row_index, col_index) in occupied and col_index < col_count:
+                    col_index += 1
+                if col_index >= col_count:
+                    raise ValueError("Table row contains more cells than its declared grid.")
+                end_row = min(row_count - 1, row_index + cell_data.row_span - 1)
+                end_col = min(col_count - 1, col_index + cell_data.col_span - 1)
+                if any((r, c) in occupied for r in range(row_index, end_row + 1) for c in range(col_index, end_col + 1)):
+                    raise ValueError("Overlapping merged table cells are not supported.")
+                target = table.cell(row_index, col_index)
+                target.text = cell_data.text
+                for paragraph in target.paragraphs:
+                    for run in paragraph.runs:
+                        _set_run_font(run, font_name, size=10, bold=cell_data.is_header)
+                if end_row > row_index or end_col > col_index:
+                    target.merge(table.cell(end_row, end_col))
+                for r in range(row_index, end_row + 1):
+                    for c in range(col_index, end_col + 1):
+                        occupied.add((r, c))
+                col_index = end_col + 1
+        word.add_paragraph()
 
     output = io.BytesIO()
-    document.save(output)
+    word.save(output)
     return output.getvalue()
 
 
-def _pdf_bytes(text: str) -> bytes:
+def _pdf_bytes(document: Document) -> bytes:
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
-    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table as PDFTable, TableStyle
     from xml.sax.saxutils import escape
 
-    font_path = Path(os.getenv("PDF_FONT_PATH", "")).expanduser()
-    if not str(font_path) or not font_path.is_file():
+    configured_path = os.getenv("PDF_FONT_PATH", "").strip()
+    font_path = Path(configured_path).expanduser() if configured_path else None
+    if font_path is None or not font_path.is_file():
         raise ExportConfigurationError(
-            "PDF_FONT_PATH must point to a licensed TrueType Unicode font with Devanagari glyphs."
+            "PDF_FONT_PATH must point to a licensed Unicode TrueType font. Indic shaping must be verified in the target reader."
         )
     font_name = "DocuMindUnicode"
     try:
@@ -149,36 +181,45 @@ def _pdf_bytes(text: str) -> bytes:
         raise ExportConfigurationError("The configured PDF Unicode font could not be loaded.") from exc
 
     output = io.BytesIO()
-    doc = SimpleDocTemplate(
-        output, pagesize=A4, rightMargin=42, leftMargin=42, topMargin=42, bottomMargin=42
-    )
-    body = ParagraphStyle(
-        "DocuMindBody", fontName=font_name, fontSize=10.5, leading=16,
-        wordWrap="CJK", splitLongWords=1, spaceAfter=6,
-    )
-    cell_style = ParagraphStyle(
-        "DocuMindTableCell", parent=body, fontSize=9, leading=13, spaceAfter=0
-    )
+    pdf = SimpleDocTemplate(output, pagesize=A4, rightMargin=42, leftMargin=42, topMargin=42, bottomMargin=42)
+    body = ParagraphStyle("DocuMindBody", fontName=font_name, fontSize=10.5, leading=16, wordWrap="CJK", splitLongWords=1, spaceAfter=6)
+    cell_style = ParagraphStyle("DocuMindCell", parent=body, fontSize=9, leading=13, spaceAfter=0)
     story: list[Any] = []
 
-    for kind, content in _parse_blocks(text):
-        if kind == "text":
-            for line in content.split("\n"):
-                story.append(Paragraph(escape(line) if line else "&#160;", body))
-            story.append(Spacer(1, 4))
+    for block in _iter_blocks(document):
+        if block.type in {"paragraph", "heading", "list_item"}:
+            value = block.text or ""
+            style = body
+            if block.type == "heading":
+                style = ParagraphStyle(f"DocuMindHeading{block.level or 1}", parent=body, fontSize=14, leading=18, spaceBefore=8, spaceAfter=6)
+            if block.type == "list_item":
+                value = "• " + value
+            story.append(Paragraph(escape(value) if value else "&#160;", style))
             continue
-
-        column_count = max(len(row) for row in content)
-        normalized = [
-            row + [""] * (column_count - len(row))
-            for row in content
-        ]
-        data = [
-            [Paragraph(escape(cell), cell_style) for cell in row]
-            for row in normalized
-        ]
-        table = Table(data, repeatRows=1, hAlign="LEFT")
-        table.setStyle(TableStyle([
+        if block.type != "table" or block.table is None:
+            continue
+        rows = block.table.rows
+        row_count = len(rows)
+        col_count = max(sum(max(1, cell.col_span) for cell in row) for row in rows)
+        data: list[list[Any]] = []
+        spans: list[tuple[str, tuple[int, int], tuple[int, int]]] = []
+        for row_index, row in enumerate(rows):
+            output_row: list[Any] = []
+            col_index = 0
+            for cell in row:
+                while col_index < col_count and any(
+                    r <= row_index and c == col_index and (r, c) in occupied
+                    for r in range(row_count) for c in range(col_count)
+                ):
+                    col_index += 1
+                output_row.append(Paragraph(escape(cell.text), cell_style))
+                if cell.row_span > 1 or cell.col_span > 1:
+                    spans.append(("SPAN", (col_index, row_index), (min(col_count - 1, col_index + cell.col_span - 1), min(row_count - 1, row_index + cell.row_span - 1))))
+                col_index += cell.col_span
+            output_row.extend([""] * (col_count - len(output_row)))
+            data.append(output_row)
+        table = PDFTable(data, repeatRows=1, hAlign="LEFT", splitByRow=1)
+        commands = [
             ("GRID", (0, 0), (-1, -1), 0.5, colors.black),
             ("BACKGROUND", (0, 0), (-1, 0), colors.lightgrey),
             ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
@@ -186,24 +227,24 @@ def _pdf_bytes(text: str) -> bytes:
             ("RIGHTPADDING", (0, 0), (-1, -1), 5),
             ("TOPPADDING", (0, 0), (-1, -1), 5),
             ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
-        ]))
+        ]
+        commands.extend(spans)
+        table.setStyle(TableStyle(commands))
         story.extend([table, Spacer(1, 10)])
-
-    doc.build(story)
+    pdf.build(story)
     return output.getvalue()
 
 
-def generate_documents(text: str, formats: list[str]) -> list[dict[str, str]]:
-    """Return base64-encoded files for the PHP API to forward without a public download route."""
-    if not text.strip():
-        raise ValueError("Approved text must not be empty.")
+def generate_documents(source: str | dict[str, Any] | Document, formats: list[str]) -> list[dict[str, str]]:
+    """Return Base64 artifacts generated from the reviewed structured document."""
+    document = _coerce_document(source)
     outputs: list[dict[str, str]] = []
     for fmt in dict.fromkeys(formats):
         if fmt == "docx":
-            raw = _docx_bytes(text)
+            raw = _docx_bytes(document)
             mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         elif fmt == "pdf":
-            raw = _pdf_bytes(text)
+            raw = _pdf_bytes(document)
             mime = "application/pdf"
         else:
             raise ValueError("Unsupported export format.")
