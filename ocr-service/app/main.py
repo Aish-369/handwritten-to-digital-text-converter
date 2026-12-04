@@ -139,10 +139,21 @@ async def run_ocr(
         for image in images:
             image.close()
         await file.close()
+    combined_document = {
+        "schema_version": "1.0",
+        "source_format": "ocr-markdown",
+        "review_required": True,
+        "pages": [
+            page_document
+            for page_result in pages
+            for page_document in page_result["document"]["pages"]
+        ],
+    }
     return {
         "conversion_id": secrets.token_urlsafe(18),
         "status": "review_required",
         "pages": pages,
+        "document": combined_document,
         "review_required": True,
     }
 
