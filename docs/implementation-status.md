@@ -75,6 +75,8 @@ Do not use Colab as a permanent public worker. A Colab runtime is temporary and 
 
 - [x] Add schema-versioned canonical document dataclasses for pages, ordered blocks, tables, and cells.
 - [x] Parse explicit HTML table structures and Markdown tables with a valid separator row.
+- [x] Consume Bodhan's per-block layout JSON: use the model's `Table` label, reading order, bounding box, and confidence instead of relying only on flattened page Markdown.
+- [x] Retain detected table regions without explicit cell structure as `table_candidate`; export rejects unresolved candidates rather than inventing rows or columns.
 - [x] Do not infer a table from a pipe character in ordinary paragraph text.
 - [x] Preserve HTML table header and rowspan/colspan metadata when explicitly present.
 - [x] Return canonical structured page data alongside raw OCR text from the internal worker.
@@ -82,7 +84,7 @@ Do not use Colab as a permanent public worker. A Colab runtime is temporary and 
 - [x] Generate native editable DOCX tables from structured table blocks.
 - [x] Generate bordered, searchable PDF table text and preserve supported spans (visual Indic shaping remains unverified).
 - [x] Add parser/API/DOCX regression coverage; CI passed 38 tests and PHP syntax validation on commit `208a22cfe825738e5c68be2fd5b908cc0d7242f2`.
-- [ ] Real handwritten table boundary/row/column detection from notebook images is not yet integrated or verified. Current structured parser can only convert explicit HTML/Markdown table structure emitted by OCR.
+- [ ] Validate Bodhan's table region detection and per-cell recognition on genuine client handwriting. The adapter now consumes model-provided Table layout blocks and HTML/Markdown cell structure, but accuracy and completeness on the client's samples remain unmeasured.
 - [ ] Table cell editing UI is outside this backend/AI repository scope; the API now has a structured representation the client can edit and submit.
 - [ ] Add real-image table benchmark samples and independently verified cell-level ground truth.
 - [ ] Verify PDF merged-cell layout, multipage repeat headers, and Marathi/Hindi glyph shaping in target readers.
