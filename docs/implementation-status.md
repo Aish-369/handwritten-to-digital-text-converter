@@ -71,7 +71,7 @@ Do not use Colab as a permanent public worker. A Colab runtime is temporary and 
 - The current implementation is backend-only. No client frontend is included in this scope.
 
 
-## Structured document and table work in progress (2026-12-04)
+## Structured document and table work in progress (2026-12-03)
 
 - [x] Add schema-versioned canonical document dataclasses for pages, ordered blocks, tables, and cells.
 - [x] Parse explicit HTML table structures and Markdown tables with a valid separator row.
@@ -83,7 +83,7 @@ Do not use Colab as a permanent public worker. A Colab runtime is temporary and 
 - [x] Accept canonical structured JSON through the existing export operation; no third client-facing route added.
 - [x] Generate native editable DOCX tables from structured table blocks.
 - [x] Generate bordered, searchable PDF table text and preserve supported spans (visual Indic shaping remains unverified).
-- [x] Add parser/API/DOCX regression coverage; CI passed 47 Python tests and PHP syntax validation on commit `249f78cd37d109381429e0d29fbfbdeb20ddc44d` (2 upstream deprecation warnings remain).
+- [x] Add parser/API/DOCX regression coverage; CI passed 52 Python tests and PHP syntax validation on commit `acea6b9e36d9b489f26d2aefbd79f02934a0682b` (2 upstream deprecation warnings remain). The latest rowspan-grid regression additions are running in CI separately.
 - [ ] Validate Bodhan's table region detection and per-cell recognition on genuine client handwriting. The adapter now consumes model-provided Table layout blocks and HTML/Markdown cell structure, but accuracy and completeness on the client's samples remain unmeasured.
 - [ ] Table cell editing UI is outside this backend/AI repository scope; the API now has a structured representation the client can edit and submit.
 - [ ] Add real-image table benchmark samples and independently verified cell-level ground truth.
@@ -94,3 +94,12 @@ Do not use Colab as a permanent public worker. A Colab runtime is temporary and 
 - [ ] Add PHP-to-worker integration test using a local test worker.
 
 **Do not overstate this milestone:** The structured representation and exporter paths are implemented and CI-tested. That does not prove the OCR model can visually detect handwritten tables. It also does not prove real Bodhan OCR accuracy, PHP-worker integration, or production readiness.
+
+
+## Additional table-export hardening (2026-12-03)
+
+- [x] Correct PDF merged-cell grid placement so colspan cells occupy their real columns.
+- [x] Calculate table width when prior-row rowspan cells occupy columns in later rows.
+- [x] Reject row/column spans that exceed table bounds.
+- [x] Add PDF grid and DOCX rowspan regression tests.
+- [ ] Re-run CI on the latest branch head and confirm all tests pass.
