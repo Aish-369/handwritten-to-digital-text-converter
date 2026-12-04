@@ -82,3 +82,8 @@ No universal accuracy threshold is assumed in this protocol. Agree thresholds wi
 - A successful import or model load is not proof of handwriting accuracy.
 - A benchmark on a small sample is not proof of generalization to unseen writers.
 - Colab sessions are temporary and are not a production inference server.
+
+
+## Model license and hosted-service gate
+
+The current IndicOCR model card describes the Indic Open Model License v1.0. It states that running inference and self-hosting are no-cost, but hosting the model as an API or hosted service that other people or companies call directly requires Bodhan AI's written sign-off unless a stated exception applies. Before DocuMind exposes a client-accessible hosted OCR service, obtain and retain written confirmation that the intended client deployment is permitted. Do not interpret "free weights" as automatic permission for every hosted-service arrangement. Review the full license, not only the plain-language summary.
