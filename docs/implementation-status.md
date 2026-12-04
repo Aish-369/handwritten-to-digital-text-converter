@@ -103,3 +103,18 @@ Do not use Colab as a permanent public worker. A Colab runtime is temporary and 
 - [x] Reject row/column spans that exceed table bounds.
 - [x] Add PDF grid and DOCX rowspan regression tests.
 - [ ] Re-run CI on the latest branch head and confirm all tests pass.
+
+
+## Client handover structure and formatting additions (2026-12-04)
+
+- [x] Add a client handover guide with the two public API operations, examples, structured document rules, setup, privacy boundaries, and acceptance checklist.
+- [x] Preserve original source-page boundaries as explicit page breaks in DOCX and PDF generation.
+- [x] Preserve ordered versus bulleted list metadata in the canonical document model and DOCX/PDF export.
+- [x] Repeat/shade PDF table headers only when the first row is explicitly marked as a header.
+- [x] Add regression tests for DOCX page breaks and ordered/bulleted list styles.
+- [ ] Run CI on the current branch head and inspect all test results.
+- [ ] Verify generated Marathi/Hindi PDF and DOCX visually in target readers.
+- [ ] Verify live PHP-to-worker integration and real Bodhan inference with approved handwriting samples.
+- [ ] Confirm model and font licensing, private storage/retention, and production deployment controls.
+
+These formatting changes improve structure preservation in generated documents, but they do not certify visual Indic shaping or real OCR accuracy.
