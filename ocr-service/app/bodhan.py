@@ -122,6 +122,7 @@ class BodhanIndicOCR:
             rgb.close()
         return {
             "text": markdown,
+            "blocks": blocks,
             "source": "bodhan-ai/indic-ocr",
             "review_required": True,
             "page_width": width,
