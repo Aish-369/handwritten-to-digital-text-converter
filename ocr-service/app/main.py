@@ -11,7 +11,7 @@ import secrets
 from pathlib import Path
 from typing import Annotated
 
-import fitz
+import pymupdf as fitz
 from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import JSONResponse
 from PIL import Image, UnidentifiedImageError
