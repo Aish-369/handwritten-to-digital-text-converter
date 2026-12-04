@@ -118,6 +118,8 @@ class BodhanIndicOCR:
                 markdown = getattr(result, "markdown", None)
                 if not isinstance(markdown, str):
                     raise RuntimeError("IndicOCR returned no Markdown text.")
+                raw_blocks = getattr(result, "blocks", []) or []
+                blocks = [block.as_record() if hasattr(block, "as_record") else block for block in raw_blocks]
         finally:
             rgb.close()
         return {
