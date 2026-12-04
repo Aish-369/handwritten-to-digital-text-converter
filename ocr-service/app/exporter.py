@@ -78,6 +78,18 @@ def _coerce_document(source: str | dict[str, Any] | Document) -> Document:
         raise ValueError(f"Invalid structured document: {exc}") from exc
 
 
+def _parse_blocks(text: str) -> list[tuple[str, Any]]:
+    """Compatibility adapter for older tests/callers; canonical data stays typed."""
+    parsed = parse_ocr_text(text)
+    blocks: list[tuple[str, Any]] = []
+    for block in _iter_blocks(parsed):
+        if block.type == "table" and block.table is not None:
+            blocks.append(("table", [[cell.text for cell in row] for row in block.table.rows]))
+        elif block.text is not None:
+            blocks.append(("text", block.text))
+    return blocks
+
+
 def _iter_blocks(document: Document):
     for page in document.pages:
         for block in page.blocks:
