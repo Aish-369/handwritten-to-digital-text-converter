@@ -103,6 +103,9 @@ class _SafeTableParser(HTMLParser):
             if self._table_rows is None:
                 self._table_rows = []
             return
+        if tag == "br" and self._cell_text is not None:
+            self._cell_text.append("\\n")
+            return
         if self._table_rows is None:
             return
         if tag == "tr":
