@@ -3,6 +3,14 @@
 ## Product scope
 DocuMind converts handwritten notebook images and PDFs into editable DOCX and searchable A4 PDF drafts for Marathi, Hindi, English, and mixed Marathi-English. OCR output is a draft, not ground truth. A person must review and approve the text before export. The backend repository does not include the client-facing editor.
 
+## Client platform
+The client can use the application from Windows 10/11 through a supported browser (Microsoft Edge or Google Chrome). The Windows machine does not need Python, CUDA, PyTorch, PHP, Composer, Bodhan weights, or a local server. The client frontend uses browser file selection and downloads; it must not depend on server filesystem paths or expose API secrets.
+
+## Hosting arrangement
+For the temporary demo, Hugging Face Spaces hosts the Python OCR worker. The PHP API is a separate public service and must also be hosted; it cannot remain on a developer's laptop if the client is using it remotely. The client browser calls only the PHP API. PHP calls the Hugging Face worker over HTTPS using a server-side worker token.
+
+Read the [Hugging Face + Windows Deployment Guide](huggingface-windows-deployment.md) before configuring hosting. Free Hugging Face Spaces may sleep and cold-start. This temporary setup is not a production uptime guarantee.
+
 ## Workflow
 1. Client application submits one JPEG, PNG, or PDF to the PHP API.
 2. PHP validates the request and forwards it to the authenticated private Python worker.
@@ -24,7 +32,7 @@ Exactly two client-facing operations are defined. Never call the internal Python
 - Default upload limit: 15 MB; PDF defaults: 20 pages, 30 million pixels/page, 60 million aggregate render pixels.
 
 Example:
-    curl -X POST http://127.0.0.1:8000/api/convert -H "Authorization: Bearer $API_ACCESS_TOKEN" -F "file=@sample-notes.pdf"
+    curl -X POST https://<php-api-host>/api/convert -H "Authorization: Bearer $API_ACCESS_TOKEN" -F "file=@sample-notes.pdf"
 
 Success response contains data.conversion_id, data.status = review_required, data.review_required = true, data.pages[] and a combined data.document. Each page includes raw OCR text and a page-level structured document. Actual text and block counts depend on the model and source document.
 
@@ -71,14 +79,14 @@ Success response contains data.status = generated and data.files[]. Each file ha
 ## Document formatting
 Generators target A4 portrait with standard margins and readable body text. Headings use a visual hierarchy. Ordered and bulleted lists are represented as actual list paragraphs in DOCX and numbered/bulleted text in PDF. DOCX tables are native editable tables. PDF tables are searchable text with borders; only explicitly marked header rows are shaded/repeated. Original source-page boundaries are preserved as page breaks.
 
-Indic-language rendering remains a release gate. Configure a licensed Devanagari-capable TTF using PDF_FONT_PATH and an installed DOCX font using DOCX_FONT_NAME. Font registration alone does not prove correct Marathi/Hindi shaping. Inspect actual output in the client's target readers.
+Indic-language rendering remains a release gate. Configure a licensed Devanagari-capable TTF using PDF_FONT_PATH and an installed DOCX font using DOCX_FONT_NAME. Font registration alone does not prove correct Marathi/Hindi shaping. Inspect actual output in the client's target Windows readers (Microsoft Word and a PDF reader).
 
 ## Configuration and local demo
-PHP environment: API_ACCESS_TOKEN (client-to-PHP secret), OCR_WORKER_URL, OCR_WORKER_TOKEN (separate PHP-to-worker secret), MAX_UPLOAD_MB, MAX_EXPORT_REQUEST_MB, MAX_WORKER_RESPONSE_MB, WORKER_TIMEOUT_SECONDS.
+PHP host environment: API_ACCESS_TOKEN (client-to-PHP secret), OCR_WORKER_URL (Hugging Face Space HTTPS URL), OCR_WORKER_TOKEN (separate PHP-to-worker secret), MAX_UPLOAD_MB, MAX_EXPORT_REQUEST_MB, MAX_WORKER_RESPONSE_MB, WORKER_TIMEOUT_SECONDS.
 
-Python worker environment: OCR_WORKER_TOKEN, BODHAN_MODEL_PATH, PDF_FONT_PATH, DOCX_FONT_NAME, MAX_UPLOAD_MB, MAX_PDF_PAGES, MAX_IMAGE_PIXELS, MAX_TOTAL_PDF_PIXELS.
+Hugging Face Space Secrets: OCR_WORKER_TOKEN. Add private model access credentials only if required. Set BODHAN_MODEL_PATH, PDF_FONT_PATH, DOCX_FONT_NAME, and processing limits as appropriate. Do not put secrets in the Space README, public Variables, or Git.
 
-Start Python worker in one terminal:
+Python worker local Windows development:
     cd ocr-service
     py -3.12 -m venv .venv
     .\.venv\Scripts\Activate.ps1
@@ -87,35 +95,35 @@ Start Python worker in one terminal:
     $env:BODHAN_MODEL_PATH = "C:\path\to\compatible\indic-ocr\snapshot"
     uvicorn app.main:app --host 127.0.0.1 --port 8001
 
-Start PHP in a second terminal:
+Start PHP locally in a second PowerShell terminal:
     cd backend
     $env:API_ACCESS_TOKEN = "different-long-random-api-secret"
     $env:OCR_WORKER_TOKEN = "same-worker-secret-as-python"
     $env:OCR_WORKER_URL = "http://127.0.0.1:8001"
     php -S 127.0.0.1:8000 -t public
 
-These are local-demo commands. requirements.txt does not install the model-specific Bodhan/PyTorch dependencies; use the exact tested model runtime and snapshot. Without them, OCR must return not-configured, not fabricated text. PHP built-in server is not for public hosting.
+These commands are for local developer testing only. They are not required on client Windows machines. requirements.txt does not install the model-specific Bodhan/PyTorch dependencies; use the exact tested model runtime and snapshot. Without them, OCR must return not-configured, not fabricated text. PHP built-in server is not for public hosting.
 
 ## Privacy and deployment
 - Keep uploads, temporary page images, model files, and generated documents outside the public web root.
 - Never commit client scans, ground truth, model weights, credentials, or generated documents.
 - API_ACCESS_TOKEN is a server integration credential, not end-user identity. In a multi-user app, the client's backend must authenticate users and authorize document access.
-- Keep the Python worker private. Never expose port 8001 or an unrestricted tunnel.
+- Keep the Python worker authenticated; do not expose an unrestricted endpoint or tunnel.
 - Current API does not provide durable per-user jobs, quotas, retention/deletion automation, or permanent download URLs.
-- Colab is temporary demo compute, not permanent hosting or an uptime guarantee.
+- Free Hugging Face Spaces may sleep and cold-start; paid hardware must not be enabled without explicit budget approval.
 - Confirm Bodhan model permission/licensing for the intended client-hosted/commercial use.
 - Do not promise accuracy until benchmarked against independently verified client handwriting.
 
 ## Client demo acceptance checklist
-- [ ] Exact Bodhan snapshot and compatible dependencies load in the selected runtime.
+- [ ] Exact Bodhan snapshot and compatible dependencies load in the selected Hugging Face runtime.
 - [ ] Real client-approved samples are processed and raw outputs retained privately.
 - [ ] CER/WER and sample counts are reported separately for Marathi, Hindi, English, and mixed samples.
-- [ ] PHP convert route reaches the live worker.
+- [ ] PHP convert route reaches the live Hugging Face worker over HTTPS.
 - [ ] Client review UI supports text and table-cell correction.
 - [ ] Export without explicit approval is rejected.
-- [ ] DOCX/PDF open in target readers and preserve page order, headings, paragraphs, lists, tables, and page boundaries.
+- [ ] DOCX/PDF open in target Windows readers and preserve page order, headings, paragraphs, lists, tables, and page boundaries.
 - [ ] Marathi/Hindi shaping and mixed-script output are visually verified.
-- [ ] HTTPS, secrets, private worker networking, upload limits, and retention rules are configured.
+- [ ] HTTPS, secrets, private worker access, upload limits, and retention rules are configured.
 - [ ] Model and font licensing is confirmed.
 
 Passing automated tests proves only covered code paths. It does not prove live Bodhan inference, PHP/worker integration, multilingual accuracy, Indic shaping, or production readiness.
