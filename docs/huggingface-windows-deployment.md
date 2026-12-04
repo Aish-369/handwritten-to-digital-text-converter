@@ -1,98 +1,112 @@
-# DocuMind — Hugging Face demo and Windows client compatibility
+# DocuMind — Hugging Face ZeroGPU demo and Windows client testing
 
-## Deployment boundary
+## Immediate testing goal
 
-For the temporary demo, Hugging Face Spaces hosts the Python OCR worker over HTTPS. The PHP API remains the only public client API and forwards requests to the Space using the private worker bearer token.
+The immediate requirement is a stable Hugging Face Space URL that the client can open from Windows. Do not use Colab's `gradio.launch(share=True)` URL: that is a temporary tunnel URL.
+
+Create a **Gradio SDK Space with ZeroGPU hardware** for the temporary client demo. The Space URL is tied to the Space repository and remains the same across normal app restarts/rebuilds. The app can still sleep, queue, restart, or be unavailable temporarily; a stable URL is not a 24/7 uptime guarantee.
+
+Hugging Face currently documents ZeroGPU as Gradio-SDK-only. The existing FastAPI worker cannot simply be deployed unchanged as a ZeroGPU Space. Build a small Gradio demo wrapper around the Bodhan inference pipeline. Keep the current FastAPI/PHP service architecture separate for the later integrated application.
+
+## Immediate demo architecture
 
 ```text
-Client browser on Windows 10/11
+Client Windows 10/11 (Edge / Chrome)
         |
-        | HTTPS: POST /api/convert or /api/export
+        | Stable Hugging Face Space URL (HTTPS)
         v
-PHP API host (public; must be deployed separately)
+Gradio SDK Space (ZeroGPU)
         |
-        | HTTPS + OCR_WORKER_TOKEN
+        | @spaces.GPU-decorated inference callback
         v
-Hugging Face Space (Python FastAPI worker)
+Bodhan IndicOCR model
         |
         v
-Bodhan IndicOCR model + PDF/DOCX generator
+OCR draft + manual correction/review + export
 ```
 
-The Windows client does not install Python, PyTorch, CUDA, Bodhan weights, PHP, or Composer. The client uses the client application in an up-to-date browser (Edge or Chrome). The browser talks only to the PHP API; it must never receive either server secret or call the internal worker routes directly.
+This direct Gradio demo is a temporary client-testing surface, not the final PHP API architecture. It must clearly label OCR output as a draft and require human review. Never silently autocorrect, translate, summarize, or invent text.
 
-**Important:** Hugging Face hosting the worker does not automatically host the PHP API or the client UI. Those are separate deployment responsibilities. Do not point the PHP API URL at the Space URL.
+## ZeroGPU account and quota constraints
 
-## Hugging Face Space configuration
+Before implementation, confirm the Hugging Face account is eligible to host ZeroGPU: current documentation says a free personal account must be in good standing, have a verified email, and be at least 30 days old. Free personal accounts can host up to two ZeroGPU Spaces.
 
-Use a Docker Space for the FastAPI worker. The Space must listen on `0.0.0.0:7860` and declare `app_port: 7860` in the Space README metadata. Keep the Space private if the account/workflow permits server-to-server access; if the PHP host cannot reach a private Space with the chosen auth flow, keep the endpoint protected with a long random worker token and restrict access as much as the plan allows.
-
-Add these as Space **Secrets**, not Git files or public Variables:
-
-- `OCR_WORKER_TOKEN`: long random secret; same value is configured only on the PHP host as `OCR_WORKER_TOKEN`.
-- Any private model repository token, only if the model repository is gated.
-
-Add non-secret Space Variables as needed:
-
-- `BODHAN_MODEL_PATH`: runtime path where the exact approved snapshot is available.
-- `PDF_FONT_PATH`: path to a licensed Devanagari-capable TTF available in the container.
-- `DOCX_FONT_NAME`: installed font family name.
-- `MAX_UPLOAD_MB`, `MAX_PDF_PAGES`, `MAX_IMAGE_PIXELS`, `MAX_TOTAL_PDF_PIXELS`: conservative request limits.
-
-Do not upload client handwriting samples, ground truth, or generated documents into the Space repository. Do not commit model weights or credentials.
-
-## Model/runtime release gate
-
-The repository's worker requirements pin the API/document-generation stack only. They do **not** yet pin the complete Bodhan/PyTorch/Transformers runtime for this Space. Do not treat a successful Docker build as proof that OCR works. Before enabling conversion:
-
-1. Pin the exact Bodhan snapshot revision and every model dependency to the versions verified together.
-2. Make the model snapshot available at `BODHAN_MODEL_PATH` without committing weights into the application repository.
-3. Start the Space and verify `GET /health`.
-4. Run an authenticated OCR request with a non-sensitive sample.
-5. Verify actual inference, memory use, cold start, PDF/DOCX output, and Marathi/Hindi font shaping.
-6. Keep the service in a not-ready state if model initialization fails; never return placeholder OCR text.
-
-The worker's current `/health` endpoint is liveness only. It does not prove the model is loaded or ready. Do not use it as a readiness/accuracy check.
-
-## PHP API host configuration
-
-Configure the PHP host environment (not the Windows browser):
-
-- `OCR_WORKER_URL=https://<space-host>.hf.space`
-- `OCR_WORKER_TOKEN=<same-secret-as-HF-space>`
-- `API_ACCESS_TOKEN=<separate-client-to-PHP-secret>`
-
-The worker URL must be HTTPS. Keep `API_ACCESS_TOKEN` and `OCR_WORKER_TOKEN` different. Never put either value in frontend JavaScript, Windows configuration files, screenshots, Git, or a public Hugging Face Variable.
-
-The PHP API host must support PHP with cURL, fileinfo, and mbstring, and must allow outbound HTTPS to Hugging Face. Its request timeout and upload limits must be compatible with the Space's cold start and inference time. A PHP server running on a developer's laptop is not a shared client deployment.
-
-## Windows compatibility rules
-
-All server-side code must remain OS-neutral where possible:
-
-- Use Python `pathlib.Path` and `tempfile`; do not hardcode `C:\\...`, `D:\\...`, `/content/drive`, or a developer home directory.
-- Read configuration from environment variables. Use `BODHAN_MODEL_PATH` rather than assuming a Colab/Drive path.
-- Do not assume a GPU. Select CPU/CUDA at runtime; CPU may be too slow or memory-constrained for the full model.
-- Keep uploaded files in private temporary/server storage; never require the Windows client to create server paths.
-- Use HTTPS and UTF-8 JSON. Preserve Unicode filenames/text safely; use returned `filename` and `mime_type` when saving exports.
-- The Windows frontend must use browser file selection and Blob download (or an equivalent native save dialog); it must not expect Linux paths or local server folders.
-- If a local Windows developer setup is provided, use Windows PowerShell commands and a Python virtual environment. This is for development only, not required for the client.
-
-## Windows client acceptance checks
-
-- [ ] Works in current Microsoft Edge and Google Chrome on Windows 10/11.
-- [ ] Upload accepts JPEG, PNG, and PDF through the browser file picker.
-- [ ] Marathi, Hindi, English, and mixed-script text displays as UTF-8 without mojibake.
-- [ ] User can review and correct text before approval/export.
-- [ ] PDF and DOCX download with correct filename and MIME type.
-- [ ] No Python, CUDA, model download, terminal, API token, or local server setup is required on client Windows machines.
-- [ ] Long OCR requests show a useful loading/error state; retry does not silently duplicate or lose user work.
-- [ ] Client documents are not stored in public Space logs, Git, or shared model storage.
-
-## Temporary demo limitations
-
-Hugging Face free Spaces may sleep when inactive and may cold-start. Free CPU hardware has limited compute and is not equivalent to the Colab T4 GPU used in earlier experiments. Confirm the current account's Space creation/hardware requirements and pricing before creating the Space; do not enable paid hardware without explicit budget approval. This temporary hosting choice is not a production uptime or privacy guarantee.
+ZeroGPU usage is quota-limited and shared. Current documentation lists a small daily quota for free users, and the quota/queue is user-tier dependent. A client visitor's usage is also subject to Hugging Face's current access/quota rules. Test with the actual client account and check the current ZeroGPU documentation before promising how many pages or test runs are possible. Never enable paid credits or hardware without explicit budget approval.
 
 References:
-- [Hugging Face Docker Spaces](https://huggingface.co/docs/hub/spaces-sdks-docker)
-- [Hugging Face Spaces overview: secrets, lifecycle, and hardware](https://huggingface.co/docs/hub/spaces-overview)
+- [ZeroGPU documentation and current quota/eligibility](https://huggingface.co/docs/hub/spaces-zerogpu)
+- [Spaces overview, visibility, sleep, and lifecycle](https://huggingface.co/docs/hub/spaces-overview)
+
+## ZeroGPU implementation requirements
+
+- Create a **Gradio SDK** Space and select **ZeroGPU** hardware in Space settings.
+- Add `spaces` and compatible pinned Gradio/PyTorch/model dependencies.
+- GPU-dependent Gradio event handler must be decorated with `@spaces.GPU`; decorate the exact callback registered with Gradio, not only a helper it calls.
+- Follow the current ZeroGPU model lifecycle: supported model weights/device placement and GPU work must follow Hugging Face's ZeroGPU guidance. Do not reuse the existing FastAPI adapter's ordinary CUDA detection assumptions without testing them under ZeroGPU.
+- Use the Python version and PyTorch versions currently supported by ZeroGPU documentation. Do not assume the current Colab Python 3.13 CPU environment is compatible.
+- Keep the exact Bodhan model snapshot revision and runtime dependencies pinned. Do not commit model weights, client notes, ground truth, or generated client documents.
+- Add request limits for file size, PDF pages, image pixels, and processing duration.
+- Use per-request temporary directories and clean them even after exceptions.
+- Do not log uploaded page images or recognized private text.
+- Show clear queue/loading/error states and explain that the Space may sleep or wait for a GPU slot.
+- A successful Space build is not proof that Bodhan inference works. Run actual inference with non-sensitive sample pages and measure memory, cold start, latency, and output quality.
+
+## Public demo privacy
+
+A public Gradio Space is convenient for a client link, but its app is publicly reachable. Do not upload confidential client notebooks, personal data, or proprietary documents until privacy/access controls are agreed. Use synthetic or explicitly approved non-sensitive test pages first. Hugging Face Protected visibility is plan-dependent; Private Spaces restrict access to collaborators and are not a public client link. Do not place access tokens in the app code or public Space variables.
+
+## Later integrated architecture (not the immediate link)
+
+```text
+Windows browser client
+        |
+        | HTTPS: only two public operations
+        v
+Separately hosted PHP API
+        |
+        | Authenticated server-to-server request
+        v
+Python OCR worker / approved inference service
+        |
+        v
+Human-reviewed document model -> PDF/DOCX export
+```
+
+The PHP API is not automatically hosted by the Gradio Space. A shared client application cannot depend on a PHP server running on a developer's laptop. The eventual PHP host must have outbound HTTPS connectivity and keep client/API and worker secrets server-side.
+
+The current FastAPI worker remains a separate service. Do not expose its internal endpoints directly to the browser or assume a Gradio Space is a drop-in replacement for the FastAPI worker.
+
+## Windows client requirements
+
+- Works in current Microsoft Edge and Google Chrome on Windows 10/11.
+- Client needs only a browser and internet access; no Python, CUDA, PyTorch, PHP, Composer, model download, terminal, or local server.
+- Browser file picker accepts supported image/PDF types.
+- Marathi, Hindi, English, and mixed-script output displays as UTF-8.
+- OCR output is editable/reviewable before approval/export.
+- PDF/DOCX download uses browser download handling, not a server filesystem path.
+- Long jobs show a useful waiting/error state; retry does not silently lose work.
+- Validate PDF/DOCX shaping in the actual Windows readers used by the client.
+
+## Windows development compatibility
+
+For local developer tooling only:
+- Use `pathlib.Path` and `tempfile`; do not hardcode Windows drive letters, Colab Drive paths, or developer home directories.
+- Read model/font paths and limits from environment variables.
+- Keep CPU fallback for local diagnostics, but do not imply CPU is fast enough for production inference.
+- Keep UTF-8 handling and safe filenames cross-platform.
+- Use PowerShell instructions for Windows local development.
+
+## Release gates
+
+- [ ] Confirm ZeroGPU eligibility and current quota on the owner's Hugging Face account.
+- [ ] Create Gradio ZeroGPU Space with a stable repository URL.
+- [ ] Pin compatible Python, PyTorch, Gradio, spaces, Transformers, and Bodhan dependencies.
+- [ ] Verify exact Bodhan snapshot loading and actual ZeroGPU inference.
+- [ ] Test Marathi, Hindi, English, and mixed script on approved non-sensitive samples.
+- [ ] Report CER/WER with real ground truth and sample counts; do not invent missing labels.
+- [ ] Test multi-page PDFs, file limits, error handling, and temporary-file cleanup.
+- [ ] Verify client browser use on Windows 10/11.
+- [ ] Inspect Marathi/Hindi shaping in generated PDF and DOCX.
+- [ ] Confirm privacy, visibility, data retention, and model/font licensing before client confidential data or production use.
+
+The stable Space URL solves the expiring-tunnel problem only. It does not certify OCR accuracy, uptime, privacy, integrated PHP API availability, or production readiness.
