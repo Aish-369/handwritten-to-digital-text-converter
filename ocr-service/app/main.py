@@ -141,7 +141,7 @@ async def run_ocr(
         await file.close()
     combined_document = {
         "schema_version": "1.0",
-        "source_format": "ocr-markdown",
+        "source_format": "bodhan-blocks",
         "review_required": True,
         "pages": [
             page_document
