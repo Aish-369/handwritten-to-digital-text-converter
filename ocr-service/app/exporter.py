@@ -309,16 +309,25 @@ def _pdf_bytes(document: Document) -> bytes:
             continue
         data, spans = _pdf_table_grid(block.table.rows)
         data = [[Paragraph(escape(value), cell_style) if value else "" for value in row] for row in data]
-        table = PDFTable(data, repeatRows=1, hAlign="LEFT", splitByRow=1)
+        first_row_is_header = bool(block.table.rows) and all(
+            cell.is_header for cell in block.table.rows[0]
+        )
+        table = PDFTable(
+            data,
+            repeatRows=1 if first_row_is_header else 0,
+            hAlign="LEFT",
+            splitByRow=1,
+        )
         commands = [
             ("GRID", (0, 0), (-1, -1), 0.5, colors.black),
-            ("BACKGROUND", (0, 0), (-1, 0), colors.lightgrey),
             ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
             ("LEFTPADDING", (0, 0), (-1, -1), 5),
             ("RIGHTPADDING", (0, 0), (-1, -1), 5),
             ("TOPPADDING", (0, 0), (-1, -1), 5),
             ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
         ]
+        if first_row_is_header:
+            commands.append(("BACKGROUND", (0, 0), (-1, 0), colors.lightgrey))
         commands.extend(spans)
         table.setStyle(TableStyle(commands))
         story.extend([table, Spacer(1, 10)])
