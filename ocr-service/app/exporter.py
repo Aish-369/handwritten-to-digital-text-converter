@@ -93,7 +93,12 @@ def _parse_blocks(text: str) -> list[tuple[str, Any]]:
 
 
 def _iter_blocks(document: Document):
-    for page in document.pages:
+    """Yield blocks in source order, inserting explicit page-boundary markers."""
+    from .document_model import Block
+
+    for page_index, page in enumerate(document.pages):
+        if page_index:
+            yield Block(type="page_break")
         for block in page.blocks:
             yield block
 
@@ -155,7 +160,18 @@ def _docx_bytes(document: Document) -> bytes:
     normal.font.size = Pt(11)
     normal._element.get_or_add_rPr().get_or_add_rFonts().set(qn("w:cs"), font_name)
 
+    # Give headings a restrained, consistent document hierarchy.
+    for level, size in ((1, 16), (2, 14), (3, 12)):
+        style = word.styles[f"Heading {level}"]
+        style.font.name = font_name
+        style.font.size = Pt(size)
+        style.font.bold = True
+        style._element.get_or_add_rPr().get_or_add_rFonts().set(qn("w:cs"), font_name)
+
     for block in _iter_blocks(document):
+        if block.type == "page_break":
+            word.add_page_break()
+            continue
         if block.type in {"paragraph", "heading", "list_item"}:
             for line_index, line in enumerate((block.text or "").split("\n")):
                 paragraph = word.add_paragraph()
@@ -254,7 +270,7 @@ def _pdf_bytes(document: Document) -> bytes:
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
-    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table as PDFTable, TableStyle
+    from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table as PDFTable, TableStyle
     from xml.sax.saxutils import escape
 
     configured_path = os.getenv("PDF_FONT_PATH", "").strip()
@@ -277,6 +293,9 @@ def _pdf_bytes(document: Document) -> bytes:
     story: list[Any] = []
 
     for block in _iter_blocks(document):
+        if block.type == "page_break":
+            story.append(PageBreak())
+            continue
         if block.type in {"paragraph", "heading", "list_item"}:
             value = block.text or ""
             style = body
