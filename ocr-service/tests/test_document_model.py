@@ -199,16 +199,13 @@ def test_pdf_table_grid_places_colspan_cells_in_correct_columns():
     assert spans == [("SPAN", (0, 0), (1, 0))]
 
 
-def test_pdf_table_grid_rejects_overlapping_rowspans():
+def test_pdf_table_grid_rejects_rowspan_beyond_page_table():
     from app.document_model import Cell
     from app.exporter import _pdf_table_grid
     import pytest
 
-    with pytest.raises(ValueError, match="Overlapping"):
-        _pdf_table_grid([
-            [Cell("merged", row_span=2), Cell("right")],
-            [Cell("overlap"), Cell("other")],
-        ])
+    with pytest.raises(ValueError, match="exceeds the table grid"):
+        _pdf_table_grid([[Cell("merged", row_span=2)]])
 
 
 
