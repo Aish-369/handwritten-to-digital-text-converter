@@ -148,12 +148,12 @@ def _parse_html_table(lines: list[str]) -> tuple[Table | None, int]:
     consumed = 0
     in_table = False
     for line in lines:
-        if not in_table and re.search(r"<table\\b", line, re.IGNORECASE):
+        if not in_table and re.search(r"<table\b", line, re.IGNORECASE):
             in_table = True
         if in_table:
             parser.feed(line)
             consumed += 1
-            if re.search(r"</table\\s*>", line, re.IGNORECASE):
+            if re.search(r"</table\s*>", line, re.IGNORECASE):
                 break
     if not in_table:
         return None, 0
@@ -165,13 +165,13 @@ def _parse_html_table(lines: list[str]) -> tuple[Table | None, int]:
 
 def parse_ocr_text(text: str, page_number: int = 1) -> Document:
     """Parse model output into canonical blocks without guessing table boundaries."""
-    lines = text.replace("\\r\\n", "\\n").replace("\\r", "\\n").split("\\n")
+    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     blocks: list[Block] = []
     paragraph: list[str] = []
 
     def flush_paragraph() -> None:
         if paragraph:
-            value = "\\n".join(paragraph)
+            value = "\n".join(paragraph)
             if value.strip():
                 blocks.append(Block(type="paragraph", text=value))
             paragraph.clear()
@@ -179,7 +179,7 @@ def parse_ocr_text(text: str, page_number: int = 1) -> Document:
     index = 0
     while index < len(lines):
         line = lines[index]
-        if re.search(r"<table\\b", line, re.IGNORECASE):
+        if re.search(r"<table\b", line, re.IGNORECASE):
             flush_paragraph()
             table, consumed = _parse_html_table(lines[index:])
             if table is not None:
@@ -206,16 +206,16 @@ def parse_ocr_text(text: str, page_number: int = 1) -> Document:
             blocks.append(Block(type="table", table=Table(rows=rows)))
             continue
 
-        heading = re.match(r"^(#{1,6})\\s+(.*)$", line)
+        heading = re.match(r"^(#{1,6})\s+(.*)$", line)
         if heading:
             flush_paragraph()
             blocks.append(Block(type="heading", text=heading.group(2), level=len(heading.group(1))))
-        elif re.match(r"^\\s*[-*+]\\s+", line):
+        elif re.match(r"^\s*[-*+]\s+", line):
             flush_paragraph()
-            blocks.append(Block(type="list_item", text=re.sub(r"^\\s*[-*+]\\s+", "", line)))
-        elif re.match(r"^\\s*\\d+[.)]\\s+", line):
+            blocks.append(Block(type="list_item", text=re.sub(r"^\s*[-*+]\s+", "", line)))
+        elif re.match(r"^\s*\d+[.)]\s+", line):
             flush_paragraph()
-            blocks.append(Block(type="list_item", text=re.sub(r"^\\s*\\d+[.)]\\s+", "", line)))
+            blocks.append(Block(type="list_item", text=re.sub(r"^\s*\d+[.)]\s+", "", line)))
         elif line.strip():
             paragraph.append(line)
         else:
