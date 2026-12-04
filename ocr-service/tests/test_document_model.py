@@ -209,3 +209,16 @@ def test_pdf_table_grid_rejects_overlapping_rowspans():
             [Cell("merged", row_span=2), Cell("right")],
             [Cell("overlap"), Cell("other")],
         ])
+
+
+
+def test_pdf_table_grid_accounts_for_rowspan_occupied_columns():
+    from app.document_model import Cell
+    from app.exporter import _pdf_table_grid
+
+    grid, spans = _pdf_table_grid([
+        [Cell("vertical", row_span=2), Cell("top")],
+        [Cell("middle"), Cell("right")],
+    ])
+    assert grid == [["vertical", "top", ""], ["", "middle", "right"]]
+    assert spans == [("SPAN", (0, 0), (0, 1))]
