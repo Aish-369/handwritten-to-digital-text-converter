@@ -154,8 +154,10 @@ def _docx_bytes(document: Document) -> bytes:
                     col_index += 1
                 if col_index >= col_count:
                     raise ValueError("Table row contains more cells than its declared grid.")
-                end_row = min(row_count - 1, row_index + cell_data.row_span - 1)
-                end_col = min(col_count - 1, col_index + cell_data.col_span - 1)
+                if row_index + cell_data.row_span > row_count or col_index + cell_data.col_span > col_count:
+                    raise ValueError("Merged cell span exceeds the table grid.")
+                end_row = row_index + cell_data.row_span - 1
+                end_col = col_index + cell_data.col_span - 1
                 if any((r, c) in occupied for r in range(row_index, end_row + 1) for c in range(col_index, end_col + 1)):
                     raise ValueError("Overlapping merged table cells are not supported.")
                 target = table.cell(row_index, col_index)
@@ -231,8 +233,10 @@ def _pdf_bytes(document: Document) -> bytes:
                     col_index += 1
                 if col_index >= col_count:
                     raise ValueError("Table row contains more cells than its declared grid.")
-                end_row = min(row_count - 1, row_index + cell.row_span - 1)
-                end_col = min(col_count - 1, col_index + cell.col_span - 1)
+                if row_index + cell.row_span > row_count or col_index + cell.col_span > col_count:
+                    raise ValueError("Merged cell span exceeds the table grid.")
+                end_row = row_index + cell.row_span - 1
+                end_col = col_index + cell.col_span - 1
                 output_row.append(Paragraph(escape(cell.text), cell_style))
                 if end_row > row_index or end_col > col_index:
                     spans.append(("SPAN", (col_index, row_index), (end_col, end_row)))
