@@ -37,6 +37,17 @@ References:
 - [ZeroGPU documentation and current quota/eligibility](https://huggingface.co/docs/hub/spaces-zerogpu)
 - [Spaces overview, visibility, sleep, and lifecycle](https://huggingface.co/docs/hub/spaces-overview)
 
+## Compatibility findings from the current DocuMind branch
+
+The existing Colab benchmark is **not a ZeroGPU dependency lock** and must not be copied into a Space unchanged:
+
+- The recorded Colab run used Python 3.13.x and `torch==2.14.1+cu130` / `torchvision==0.29.1+cu130`. The current ZeroGPU compatibility page documents Python 3.12.12 or 3.10.13 and PyTorch versions from 2.8.0 through 2.13.0. Therefore the recorded Colab pins are outside the currently documented ZeroGPU matrix.
+- The current worker adapter loads the recognizer lazily inside `BodhanIndicOCR.load()`, selects its device using ordinary `torch.cuda.is_available()`, and constructs the model on first request. ZeroGPU's documented lifecycle expects CUDA model placement at module initialization and GPU execution inside the decorated callback. The adapter cannot be assumed ZeroGPU-compatible without a dedicated lifecycle implementation and a real inference test.
+- The worker's `ocr-service/requirements.txt` intentionally contains the API/export dependencies only; it does not pin the Bodhan model stack. CI therefore verifies the mock-backed worker contract, not model installation or inference.
+- The pinned model revision `cd50d301d0e17e8ecb32fc49c8ccbd7914dcfc25` has been exercised in the earlier Colab T4 setup, but its exact install-time dependency resolution has not yet been reproduced under the ZeroGPU-supported Python/PyTorch matrix.
+
+**Decision:** do not create a speculative ZeroGPU lockfile or claim the current adapter is deployable. First reproduce the pinned snapshot's imports and a one-page inference using a ZeroGPU-supported Python/PyTorch combination. If that combination cannot load the pinned snapshot, record the concrete dependency conflict and evaluate a separately versioned adapter/API; do not silently upgrade the model revision.
+
 ## ZeroGPU implementation requirements
 
 - Create a **Gradio SDK** Space and select **ZeroGPU** hardware in Space settings.
