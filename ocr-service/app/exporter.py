@@ -109,6 +109,36 @@ def _set_run_font(run: Any, font_name: str, size: int | None = None, bold: bool 
             text_node.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
 
 
+def _table_column_count(rows: list[list[Any]]) -> int:
+    """Calculate the true grid width, accounting for row-spans from prior rows."""
+    row_count = len(rows)
+    occupied: set[tuple[int, int]] = set()
+    col_count = 0
+    for row_index, row in enumerate(rows):
+        col_index = 0
+        for cell in row:
+            row_span = int(cell.row_span)
+            col_span = int(cell.col_span)
+            if not (1 <= row_span <= 32 and 1 <= col_span <= 32):
+                raise ValueError("Table cell spans must be between 1 and 32.")
+            while (row_index, col_index) in occupied:
+                col_index += 1
+            end_row = row_index + row_span - 1
+            end_col = col_index + col_span - 1
+            if end_row >= row_count:
+                raise ValueError("Merged cell span exceeds the table grid.")
+            if any((rr, cc) in occupied for rr in range(row_index, end_row + 1) for cc in range(col_index, end_col + 1)):
+                raise ValueError("Overlapping merged table cells are not supported.")
+            for rr in range(row_index, end_row + 1):
+                for cc in range(col_index, end_col + 1):
+                    occupied.add((rr, cc))
+            col_count = max(col_count, end_col + 1)
+            col_index = end_col + 1
+    if col_count < 1 or col_count > 128:
+        raise ValueError("Table dimensions are invalid or exceed supported limits.")
+    return col_count
+
+
 def _docx_bytes(document: Document) -> bytes:
     word = WordDocument()
     section = word.sections[0]
@@ -141,7 +171,7 @@ def _docx_bytes(document: Document) -> bytes:
             continue
         rows = block.table.rows
         row_count = len(rows)
-        col_count = max(sum(max(1, cell.col_span) for cell in row) for row in rows)
+        col_count = _table_column_count(rows)
         if row_count < 1 or col_count < 1 or col_count > 128:
             raise ValueError("Table dimensions are invalid or exceed supported limits.")
         table = word.add_table(rows=row_count, cols=col_count)
