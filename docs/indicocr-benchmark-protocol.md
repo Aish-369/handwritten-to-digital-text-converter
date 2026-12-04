@@ -1,6 +1,6 @@
 # DocuMind IndicOCR benchmark protocol
 
-This benchmark is an evaluation harness, not a claim that OCR is accurate or production-ready.
+This benchmark is an evaluation harness, not a claim that OCR is accurate or production-ready. Run `notebooks/documind_bodhan_benchmark.ipynb` in Colab for the pinned snapshot workflow. The standalone scoring helpers are in `ocr-service/benchmark_metrics.py`.
 
 ## Objective
 
@@ -32,7 +32,7 @@ Each ground-truth text file must contain the exact human-verified transcription 
 
 ## Reproducibility requirements
 
-1. Record the Hugging Face model repository and exact snapshot commit.
+1. Record the Hugging Face model repository and exact snapshot commit. The current notebook pins `cd50d301d0e17e8ecb32fc49c8ccbd7914dcfc25`.
 2. Record Python, PyTorch, Transformers, CUDA, GPU name, and package versions.
 3. Record image dimensions and inference duration per sample.
 4. Save raw model output unchanged as UTF-8.
