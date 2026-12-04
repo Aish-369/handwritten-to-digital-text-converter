@@ -20,6 +20,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .bodhan import BodhanIndicOCR, OCRNotConfigured
 from .exporter import ExportConfigurationError, generate_documents
+from .document_model import document_to_dict, parse_ocr_text
 
 MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_MB", "15")) * 1024 * 1024
 MAX_PDF_PAGES = int(os.getenv("MAX_PDF_PAGES", "20"))
@@ -121,7 +122,9 @@ async def run_ocr(
             for index, image in enumerate(images, start=1):
                 pages.append({
                     "page": index,
-                    **await run_in_threadpool(ocr_engine.recognize, image, image_label=f"page-{index}"),
+                    **(lambda result: {**result, "document": document_to_dict(parse_ocr_text(result["text"], page_number=index))})(
+                        await run_in_threadpool(ocr_engine.recognize, image, image_label=f"page-{index}")
+                    ),
                 })
     except HTTPException:
         # Preserve upload validation status codes while still running cleanup.
@@ -145,7 +148,8 @@ async def run_ocr(
 
 
 class ExportRequest(BaseModel):
-    text: str = Field(min_length=1, max_length=200000)
+    text: str | None = Field(default=None, max_length=200000)
+    document: dict | None = None
     formats: list[str] = Field(min_length=1)
     approved: bool
 
@@ -158,11 +162,13 @@ def export_documents(
     authorize(authorization)
     if payload.approved is not True:
         raise HTTPException(status_code=422, detail="Explicit text approval is required.")
+    if payload.document is None and (payload.text is None or not payload.text.strip()):
+        raise HTTPException(status_code=422, detail="Approved text or a structured document is required.")
     formats = set(payload.formats)
     if not formats or not formats.issubset({"pdf", "docx"}):
         raise HTTPException(status_code=422, detail="Formats must contain pdf and/or docx.")
     try:
-        files = generate_documents(payload.text, payload.formats)
+        files = generate_documents(payload.document if payload.document is not None else payload.text or "", payload.formats)
     except ExportConfigurationError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except ValueError as exc:
