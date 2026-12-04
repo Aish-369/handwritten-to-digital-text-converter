@@ -315,3 +315,31 @@ def test_docx_export_preserves_approved_paragraph_edge_whitespace():
     document = Document(BytesIO(base64.b64decode(result["content_base64"])))
     assert document.paragraphs[0].text == "  first line  "
     assert document.paragraphs[1].text == "second line  "
+
+
+def test_docx_export_preserves_source_page_boundaries():
+    import base64
+    from io import BytesIO
+    from docx import Document
+    from app.exporter import generate_documents
+
+    structured = {
+        "schema_version": "1.0",
+        "pages": [
+            {"page_number": 1, "blocks": [{"type": "heading", "text": "पहिले पान", "level": 1},
+                                             {"type": "paragraph", "text": "पहिल्या पानाचा मजकूर"}]},
+            {"page_number": 2, "blocks": [{"type": "heading", "text": "दुसरे पान", "level": 1},
+                                             {"type": "paragraph", "text": "दुसऱ्या पानाचा मजकूर"}]},
+        ],
+    }
+    result = generate_documents(structured, ["docx"])[0]
+    document = Document(BytesIO(base64.b64decode(result["content_base64"])))
+
+    assert [paragraph.text for paragraph in document.paragraphs if paragraph.text] == [
+        "पहिले पान", "पहिल्या पानाचा मजकूर", "दुसरे पान", "दुसऱ्या पानाचा मजकूर"
+    ]
+    page_breaks = [
+        run for paragraph in document.paragraphs
+        for run in paragraph._p.xpath(".//w:br[@w:type='page']")
+    ]
+    assert len(page_breaks) == 1
