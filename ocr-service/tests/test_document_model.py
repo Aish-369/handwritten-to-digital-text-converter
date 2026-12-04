@@ -184,3 +184,28 @@ def test_docx_export_preserves_supported_rowspan_merge():
 def test_html_table_br_is_preserved_as_cell_line_break():
     parsed = parse_ocr_text("<table><tr><td>first<br/>second</td></tr></table>")
     assert _table_blocks(parsed)[0].table.rows[0][0].text == "first\nsecond"
+
+
+
+def test_pdf_table_grid_places_colspan_cells_in_correct_columns():
+    from app.document_model import Cell
+    from app.exporter import _pdf_table_grid
+
+    grid, spans = _pdf_table_grid([
+        [Cell("wide", col_span=2), Cell("right")],
+        [Cell("left"), Cell("middle"), Cell("last")],
+    ])
+    assert grid == [["wide", "", "right"], ["left", "middle", "last"]]
+    assert spans == [("SPAN", (0, 0), (1, 0))]
+
+
+def test_pdf_table_grid_rejects_overlapping_rowspans():
+    from app.document_model import Cell
+    from app.exporter import _pdf_table_grid
+    import pytest
+
+    with pytest.raises(ValueError, match="Overlapping"):
+        _pdf_table_grid([
+            [Cell("merged", row_span=2), Cell("right")],
+            [Cell("overlap"), Cell("other")],
+        ])
