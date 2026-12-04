@@ -3,7 +3,7 @@ import base64
 
 from docx import Document as WordDocument
 
-from app.document_model import document_to_dict, parse_ocr_text
+from app.document_model import document_to_dict, parse_bodhan_output, parse_ocr_text
 from app.exporter import generate_documents
 
 
@@ -87,3 +87,62 @@ def test_invalid_structured_table_rejected_instead_of_silently_flattened():
     import pytest
     with pytest.raises(ValueError, match="spans"):
         generate_documents(bad, ["docx"])
+
+
+
+def test_bodhan_table_layout_block_preserves_bbox_confidence_and_cells():
+    parsed = parse_bodhan_output(
+        markdown="",
+        blocks=[{
+            "order": 3,
+            "label": "Table",
+            "type": "Table",
+            "bbox_xyxy": [10.0, 20.0, 300.0, 220.0],
+            "conf": 0.91,
+            "text": "<table><tr><th>विषय</th><th>गुण</th></tr><tr><td>मराठी</td><td>95</td></tr></table>",
+        }],
+        page_number=2,
+    )
+    block = parsed.pages[0].blocks[0]
+    assert parsed.pages[0].page_number == 2
+    assert block.type == "table"
+    assert block.bbox == [10.0, 20.0, 300.0, 220.0]
+    assert block.confidence == 0.91
+    assert [[cell.text for cell in row] for row in block.table.rows] == [
+        ["विषय", "गुण"], ["मराठी", "95"]
+    ]
+
+
+def test_bodhan_table_label_without_cell_markup_becomes_review_candidate():
+    parsed = parse_bodhan_output(
+        markdown="",
+        blocks=[{
+            "order": 0,
+            "label": "Table",
+            "type": "Table",
+            "bbox_xyxy": [1, 2, 30, 40],
+            "conf": 0.45,
+            "text": "Subject Marks Marathi 95",
+        }],
+    )
+    candidate = parsed.pages[0].blocks[0]
+    assert candidate.type == "table_candidate"
+    assert candidate.text == "Subject Marks Marathi 95"
+    assert candidate.bbox == [1.0, 2.0, 30.0, 40.0]
+    assert candidate.confidence == 0.45
+
+
+def test_unresolved_bodhan_table_candidate_cannot_be_exported():
+    from app.exporter import generate_documents
+    import pytest
+
+    parsed = parse_bodhan_output(
+        markdown="",
+        blocks=[{
+            "order": 0, "label": "Table", "type": "Table",
+            "bbox_xyxy": [1, 2, 30, 40], "conf": 0.45,
+            "text": "Subject Marks Marathi 95",
+        }],
+    )
+    with pytest.raises(ValueError, match="human cell/row structuring"):
+        generate_documents(document_to_dict(parsed), ["docx"])
