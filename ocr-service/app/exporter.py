@@ -292,13 +292,13 @@ def _pdf_bytes(document: Document) -> bytes:
     font_name = "DocuMindUnicode"
     try:
         if font_name not in pdfmetrics.getRegisteredFontNames():
-            pdfmetrics.registerFont(TTFont(font_name, str(font_path)))
+            pdfmetrics.registerFont(TTFont(font_name, str(font_path), shapable=True))
     except Exception as exc:
         raise ExportConfigurationError("The configured PDF Unicode font could not be loaded.") from exc
 
     output = io.BytesIO()
     pdf = SimpleDocTemplate(output, pagesize=A4, rightMargin=42, leftMargin=42, topMargin=42, bottomMargin=42)
-    body = ParagraphStyle("DocuMindBody", fontName=font_name, fontSize=10.5, leading=16, wordWrap="CJK", splitLongWords=1, spaceAfter=6)
+    body = ParagraphStyle("DocuMindBody", fontName=font_name, fontSize=10.5, leading=16, splitLongWords=1, spaceAfter=6, shaping=1)
     cell_style = ParagraphStyle("DocuMindCell", parent=body, fontSize=9, leading=13, spaceAfter=0)
     story: list[Any] = []
     ordered_list_number = 0
