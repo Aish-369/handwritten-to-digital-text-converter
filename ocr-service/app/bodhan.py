@@ -19,6 +19,15 @@ class OCRNotConfigured(RuntimeError):
     """Raised when model files or runtime dependencies are unavailable."""
 
 
+def normalize_space_markers(value: str) -> str:
+    """Turn the tokenizer's word-boundary marker (U+2581) back into a space.
+
+    It looks like an underscore and was seen in live model output. This is token
+    decoding, not text correction: real underscores are left untouched.
+    """
+    return value.replace("\u2581", " ")
+
+
 class BodhanIndicOCR:
     def __init__(self, model_path: str | Path | None = None) -> None:
         configured_path = model_path if model_path is not None else os.getenv("BODHAN_MODEL_PATH", "").strip()
@@ -120,6 +129,10 @@ class BodhanIndicOCR:
                     raise RuntimeError("IndicOCR returned no Markdown text.")
                 raw_blocks = getattr(result, "blocks", []) or []
                 blocks = [block.as_record() if hasattr(block, "as_record") else block for block in raw_blocks]
+                markdown = normalize_space_markers(markdown)
+                for block in blocks:
+                    if isinstance(block, dict) and isinstance(block.get("text"), str):
+                        block["text"] = normalize_space_markers(block["text"])
         finally:
             rgb.close()
         return {
