@@ -8,9 +8,10 @@ import spaces  # must be imported before torch (ZeroGPU)
 import gradio as gr
 from huggingface_hub import snapshot_download
 
+from cleanup import clean_text, docx_blocks, prepare_image, safe_block_text
 from export import make_docx
 from layout_pdf import make_layout_pdf
-from notes_style import make_handwritten_pdf, make_notes_pdf, parse_notes
+from notes_style import make_handwritten_pdf, make_notes_pdf
 from png_export import pdf_to_png
 
 MODEL_ID = "bodhan-ai/indic-ocr"
@@ -54,14 +55,16 @@ def recognize(image_path):
     return PARSER.parse(image_path)
 
 
-def fix_spaces(text):
-    # tokenizer word-boundary marker (U+2581) -> normal space
-    return (text or "").replace("▁", " ")
-
-
 def run_ocr(image_path):
     if not image_path:
         raise gr.Error("Please upload an image first.")
+
+    try:
+        image_path = prepare_image(image_path)
+    except Exception as e:
+        traceback.print_exc()
+        raise gr.Error("This file could not be read as an image. "
+                       "Please upload a JPG or PNG.") from e
 
     try:
         page = recognize(image_path)
@@ -69,12 +72,19 @@ def run_ocr(image_path):
         traceback.print_exc()
         raise gr.Error(f"OCR error: {type(e).__name__}: {e}") from e
 
-    text = fix_spaces(page["markdown"])
+    text = clean_text(page["markdown"])
+    if not text.strip():
+        gr.Warning("No text was found. Please try a clearer, well-lit image.")
     for block in page["blocks"]:
-        block["text"] = fix_spaces(block.get("text"))
+        block["text"] = safe_block_text(block.get("text"))
 
     state = {"image": image_path, "blocks": page["blocks"], "text": text}
     return text, text, state, False, None
+
+
+def reset():
+    """A new or removed image must not keep the previous page's text or files."""
+    return "", "", None, False, None
 
 
 def export_files(text, style, formats, approved, state):
@@ -84,6 +94,7 @@ def export_files(text, style, formats, approved, state):
         raise gr.Error("Please review the text and tick the approval box.")
     if not formats:
         raise gr.Error("Please select at least one download format.")
+    text = clean_text(text)
 
     if style == ORIGINAL:
         if not state or text.strip() != state["text"].strip():
@@ -119,7 +130,7 @@ def export_files(text, style, formats, approved, state):
 
     if "DOCX" in formats:
         try:
-            make_docx(parse_notes(text), out_dir / "output.docx")
+            make_docx(docx_blocks(text), out_dir / "output.docx")
             files.append(str(out_dir / "output.docx"))
         except Exception as e:
             failed("DOCX", e)
@@ -144,6 +155,7 @@ with gr.Blocks(title="DocuMind") as demo:
     files = gr.File(label="Download", file_count="multiple")
 
     convert.click(run_ocr, inputs=image, outputs=[editor, preview, state, approved, files])
+    image.change(reset, outputs=[editor, preview, state, approved, files])
     # any text edit requires approval again
     editor.input(lambda t: (t, False, None), inputs=editor,
                  outputs=[preview, approved, files])
