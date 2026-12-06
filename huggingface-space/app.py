@@ -153,7 +153,7 @@ with gr.Blocks(title="DocuMind") as demo:
         preview = gr.Markdown(line_breaks=True)
     style = gr.Radio([HANDWRITTEN, COLORFUL, CLEAN, ORIGINAL], value=HANDWRITTEN,
                      label="4. Document style")
-    formats = gr.CheckboxGroup(["PDF", "DOCX", "PNG"], value=["PDF", "DOCX"],
+    formats = gr.CheckboxGroup(["PDF", "DOCX", "PNG"], value=["PDF", "DOCX", "PNG"],
                                label="5. Download formats")
     approved = gr.Checkbox(label="6. I have reviewed and approve the text")
     export = gr.Button("7. Generate files", variant="primary")
