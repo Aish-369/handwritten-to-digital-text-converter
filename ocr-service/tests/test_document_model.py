@@ -232,3 +232,16 @@ def test_docx_table_grid_accounts_for_rowspan_and_following_cells():
     table = word.tables[0]
     assert len(table.columns) == 3
     assert [table.cell(1, col).text for col in range(3)] == ["vertical", "middle", "right"]
+
+
+def test_malformed_table_cell_is_rejected_as_value_error():
+    import pytest
+
+    document = {
+        "schema_version": "1.0",
+        "pages": [{"page_number": 1, "blocks": [
+            {"type": "table", "table": {"rows": [["not-a-cell-object"]]}}
+        ]}],
+    }
+    with pytest.raises(ValueError, match="Invalid structured document"):
+        generate_documents(document, ["docx"])
