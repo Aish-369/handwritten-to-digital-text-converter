@@ -3,14 +3,13 @@ import html
 import re
 
 from export import to_blocks
+from fonts import font_css
 
 PALETTE = [("#1d4ed8", "#eff6ff"), ("#15803d", "#f0fdf4"), ("#c2410c", "#fff7ed"),
            ("#7e22ce", "#faf5ff"), ("#be185d", "#fdf2f8"), ("#0f766e", "#f0fdfa")]
 NUMBERED = re.compile(r"^\d{1,2}\.\s+\S")
 HAND_COLORS = ["#7e22ce", "#1d4ed8", "#15803d", "#c2410c", "#be185d"]
 INK = "#1b2a4a"
-FONTS = ("https://fonts.googleapis.com/css2?family=Caveat:wght@700"
-         "&family=Kalam:wght@400;700&family=Patrick+Hand&display=swap")
 
 
 def parse_notes(text):
@@ -167,7 +166,8 @@ def build_handwritten_html(text):
 
     top = f'<h1>{inline(title)}</h1><div class="rule"></div>' if title else ""
     return f"""<!doctype html><html><head><meta charset="utf-8">
-<link rel="stylesheet" href="{FONTS}"><style>
+<style>
+{font_css()}
 @page {{ size: A4; margin: 13mm 14mm; }}
 body {{ margin: 0; color: {INK}; font-size: 13.5pt; line-height: 1.4;
        font-family: 'Patrick Hand', 'Kalam', 'Noto Sans', 'Noto Sans Devanagari', sans-serif; }}
