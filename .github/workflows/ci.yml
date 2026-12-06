@@ -43,6 +43,8 @@ jobs:
           cache-dependency-path: ocr-service/requirements.txt
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
+      - name: Install Space helper dependencies (for cleanup tests)
+        run: python -m pip install beautifulsoup4 markdown-it-py
       - name: Run tests
         env:
           OCR_WORKER_TOKEN: ci-test-token
