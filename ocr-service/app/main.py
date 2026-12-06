@@ -8,7 +8,6 @@ import math
 import os
 import re
 import secrets
-from pathlib import Path
 from typing import Annotated
 
 import pymupdf as fitz
@@ -28,7 +27,6 @@ MAX_IMAGE_PIXELS = int(os.getenv("MAX_IMAGE_PIXELS", "30000000"))
 MAX_TOTAL_PDF_PIXELS = int(os.getenv("MAX_TOTAL_PDF_PIXELS", "60000000"))
 OCR_CONCURRENCY = 1  # Keep one model inference active until hardware-specific load tests pass.
 WORKER_TOKEN = os.getenv("OCR_WORKER_TOKEN", "")
-OUTPUT_DIR = Path(os.getenv("OUTPUT_DIR", "./storage/generated")).resolve()
 
 app = FastAPI(title="Internal OCR Worker", docs_url=None, redoc_url=None, openapi_url=None)
 ocr_engine = BodhanIndicOCR()

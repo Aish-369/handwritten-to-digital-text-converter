@@ -5,7 +5,7 @@ This service is an internal component called by the PHP API. Do not expose it di
 ## Setup
 
 1. Create a Python virtual environment.
-2. Install dependencies from `requirements.txt`.
+2. Install dependencies from `requirements.txt` (use `requirements-dev.txt` to also get test tools).
 3. Install the Bodhan IndicOCR model dependencies using the model's current official instructions.
 4. Set `OCR_WORKER_TOKEN` and `BODHAN_MODEL_PATH` in the process environment.
 5. Start with `uvicorn app.main:app --host 127.0.0.1 --port 8001`.
