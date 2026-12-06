@@ -86,7 +86,7 @@ def _coerce_document(source: str | dict[str, Any] | Document) -> Document:
                     raise ValueError(f"Unsupported document block type: {kind}")
             parsed_pages.append(Page(page_number=page_number, blocks=blocks))
         return Document(schema_version="1.0", pages=parsed_pages)
-    except (KeyError, TypeError, ValueError) as exc:
+    except (KeyError, TypeError, ValueError, AttributeError) as exc:
         raise ValueError(f"Invalid structured document: {exc}") from exc
 
 

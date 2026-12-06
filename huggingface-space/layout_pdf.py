@@ -1,4 +1,4 @@
-"""Mul page sarkha PDF: lines/boxes, rang ani text chi jaga japun."""
+"""Original-style page: keeps lines, boxes, colours and text positions."""
 import html
 import math
 import re

@@ -10,6 +10,7 @@ from huggingface_hub import snapshot_download
 
 from cleanup import clean_text, docx_blocks, prepare_image, safe_block_text
 from export import make_docx
+from fonts import font_css
 from layout_pdf import make_layout_pdf
 from notes_style import make_handwritten_pdf, make_notes_pdf
 from png_export import pdf_to_png
@@ -48,6 +49,7 @@ PARSER = IndicOCR.from_pretrained(REPO_PATH)
 # Both model stages are lazy; ZeroGPU works best when they load at startup.
 _ = PARSER.layout
 _ = PARSER.recognizer
+font_css()  # download handwriting fonts once at startup, not per export
 
 
 @spaces.GPU(duration=120)
@@ -135,7 +137,10 @@ def export_files(text, style, formats, approved, state):
         except Exception as e:
             failed("DOCX", e)
 
-    return files
+    pngs = [f for f in files if f.endswith(".png")]
+    if "PNG" in formats and not pngs:
+        gr.Warning("No PNG pages were created. Please try again or use PDF.")
+    return files, pngs
 
 
 with gr.Blocks(title="DocuMind") as demo:
@@ -148,11 +153,12 @@ with gr.Blocks(title="DocuMind") as demo:
         preview = gr.Markdown(line_breaks=True)
     style = gr.Radio([HANDWRITTEN, COLORFUL, CLEAN, ORIGINAL], value=HANDWRITTEN,
                      label="4. Document style")
-    formats = gr.CheckboxGroup(["PDF", "DOCX", "PNG"], value=["PDF", "DOCX"],
+    formats = gr.CheckboxGroup(["PDF", "DOCX", "PNG"], value=["PDF", "DOCX", "PNG"],
                                label="5. Download formats")
     approved = gr.Checkbox(label="6. I have reviewed and approve the text")
     export = gr.Button("7. Generate files", variant="primary")
     files = gr.File(label="Download", file_count="multiple")
+    pages = gr.Gallery(label="PNG preview", columns=2, height="auto")
 
     convert.click(run_ocr, inputs=image, outputs=[editor, preview, state, approved, files])
     image.change(reset, outputs=[editor, preview, state, approved, files])
@@ -162,6 +168,8 @@ with gr.Blocks(title="DocuMind") as demo:
     style.change(lambda: None, outputs=files)
     formats.change(lambda: None, outputs=files)
     export.click(export_files, inputs=[editor, style, formats, approved, state],
-                 outputs=files)
+                 outputs=[files, pages])
+    for event in (convert.click, image.change, editor.input, style.change, formats.change):
+        event(lambda: None, outputs=pages)  # clear stale PNG preview
 
 demo.queue().launch()

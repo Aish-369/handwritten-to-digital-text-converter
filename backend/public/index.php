@@ -105,6 +105,15 @@ function worker_request(string $path, array $fields, ?string $filePath = null, ?
     if (!is_array($decoded)) {
         respond(502, ['error' => ['code' => 'invalid_worker_response', 'message' => 'The OCR service returned an invalid response.']]);
     }
+    // Pass through client-caused errors so callers can tell a bad file from an outage.
+    $clientErrors = [
+        413 => ['upload_too_large', 'The file or document exceeds the allowed limits.'],
+        415 => ['unsupported_file_type', 'The file type or content is not supported.'],
+        422 => ['invalid_request', 'The request could not be processed. Check the submitted data.'],
+    ];
+    if (isset($clientErrors[$status])) {
+        respond($status, ['error' => ['code' => $clientErrors[$status][0], 'message' => $clientErrors[$status][1]]]);
+    }
     if ($status < 200 || $status >= 300) {
         respond(502, ['error' => ['code' => 'worker_request_failed', 'message' => 'The OCR service could not complete the request.']]);
     }
