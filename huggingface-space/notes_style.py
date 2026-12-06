@@ -1,4 +1,4 @@
-"""Approved text -> Handwritten / Colorful / Clean notes PDF. Shabd badalle jat nahit."""
+"""Approved text -> Handwritten / Colorful / Clean notes PDF. Words are never changed."""
 import html
 import re
 
@@ -13,7 +13,7 @@ INK = "#1b2a4a"
 
 
 def parse_notes(text):
-    """Return ('h', level, text) | ('p', text) | ('table', rows). Oli jashya aahet tashya."""
+    """Return ('h', level, text) | ('p', text) | ('table', rows). Lines are kept as they are."""
     blocks = []
     chunks = re.split(r"(?is)(<table\b.*?</table>)", text or "")
     for chunk in chunks:
@@ -114,7 +114,7 @@ def hand_table(rows):
 
 
 def build_handwritten_html(text):
-    """Pandhra kagad, hataane lihilya sarkhe font, rangit chaukon ani tables."""
+    """White page, handwriting-style fonts, coloured boxes and tables."""
     title, blocks = split_title(parse_notes(text))
 
     items, current = [], None  # ["box", heading, lines] | ["table", rows]
@@ -154,7 +154,7 @@ def build_handwritten_html(text):
         if item[0] == "table":
             parts.append(hand_table(item[1]))
         elif short(item) and i + 1 < len(items) and short(items[i + 1]):
-            # don chhote mudde shejari shejari
+            # two short points side by side
             parts.append(f'<div class="pair"><div>{box(item)}</div>'
                          f'<div>{box(items[i + 1])}</div></div>')
             i += 1
