@@ -38,7 +38,7 @@ def parse_notes(text):
                 blocks.append(("h", len(heading.group(1)), heading.group(2)))
             elif (NUMBERED.match(line) and len(line) <= 50
                   and (i == 0 or not lines[i - 1].strip()) and not NUMBERED.match(nxt)):
-                blocks.append(("h", 2, line))  # "1. Basic Data Types" sarkhe subheading
+                blocks.append(("h", 2, line))  # numbered line such as "1. Basic Data Types" becomes a subheading
             elif line.strip():
                 blocks.append(("p", line))
             i += 1
@@ -106,7 +106,7 @@ th {{ background: #e2e8f0; }}
 def hand_table(rows):
     out = []
     for r, cells in enumerate(rows):
-        tag = "th" if r == 0 else "td"  # pahili oli = header
+        tag = "th" if r == 0 else "td"  # first row = header
         out.append("<tr>" + "".join(
             f'<{tag} colspan="{cs}" rowspan="{rs}">{inline(t)}</{tag}>'
             for t, cs, rs, _ in cells) + "</tr>")

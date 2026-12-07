@@ -60,7 +60,7 @@ def make_docx(blocks, path):
         elif block[0] == "p":
             doc.add_paragraph(block[1])
         else:
-            # merged cells (colspan / rowspan) chi jaga mojne
+            # reserve grid positions for merged cells (colspan / rowspan)
             taken, placed = set(), []
             for r, cells in enumerate(block[1]):
                 c = 0

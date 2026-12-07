@@ -63,6 +63,8 @@ def run_ocr(image_path):
 
     try:
         image_path = prepare_image(image_path)
+    except ValueError as e:  # e.g. file too large: the message is safe to show
+        raise gr.Error(str(e)) from e
     except Exception as e:
         traceback.print_exc()
         raise gr.Error("This file could not be read as an image. "
@@ -156,9 +158,15 @@ with gr.Blocks(title="DocuMind") as demo:
     formats = gr.CheckboxGroup(["PDF", "DOCX", "PNG"], value=["PDF", "DOCX", "PNG"],
                                label="5. Download formats")
     approved = gr.Checkbox(label="6. I have reviewed and approve the text")
-    export = gr.Button("7. Generate files", variant="primary")
+    export = gr.Button("7. Generate files", variant="primary", interactive=False)
     files = gr.File(label="Download", file_count="multiple")
     pages = gr.Gallery(label="PNG preview", columns=2, height="auto")
+    gr.Markdown("*OCR output is an AI draft: always review it before use. "
+                "Do not upload confidential documents to this demo. "
+                "Built with IndicOCR from Bodhan AI / AI4Bharat.*")
+
+    # the Generate button stays locked until the text has been approved
+    approved.change(lambda ok: gr.Button(interactive=bool(ok)), inputs=approved, outputs=export)
 
     convert.click(run_ocr, inputs=image, outputs=[editor, preview, state, approved, files])
     image.change(reset, outputs=[editor, preview, state, approved, files])
@@ -172,4 +180,4 @@ with gr.Blocks(title="DocuMind") as demo:
     for event in (convert.click, image.change, editor.input, style.change, formats.change):
         event(lambda: None, outputs=pages)  # clear stale PNG preview
 
-demo.queue().launch()
+demo.queue(max_size=20).launch()

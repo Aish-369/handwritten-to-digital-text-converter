@@ -10,11 +10,15 @@ The system must preserve the source language and wording. It must not translate,
 
 ## Current project status
 
-The repository contains a backend foundation: a plain-PHP API front controller, an authenticated internal Python worker, a Bodhan IndicOCR adapter, and PDF/DOCX generation code. The API and worker are not yet verified as a connected end-to-end client demo. Real OCR tests show that output needs human correction, especially for Marathi.
+**What works today:** a Gradio demo on Hugging Face (`huggingface-space/`, mirrored from the live Space `Aishhh369/DocuMind_Deploy`). Flow: upload a handwritten page, convert with IndicOCR, review and edit the text, tick the approval box, choose a style (Handwritten, Colorful, Clean, Original layout) and download PDF, DOCX and/or PNG. Marathi, Hindi and English are supported; tables are rebuilt as real tables.
 
-The temporary deployment target is Hugging Face Spaces for the Python OCR worker. The client must be able to use the application from Windows 10/11 through a browser; Windows users should not need to install Python, CUDA, PyTorch, or model weights. The PHP API remains a separate public service and must be hosted separately from the Hugging Face worker.
+**What is not verified:** the PHP API + internal worker (`backend/`, `ocr-service/`) pass their automated tests with a mocked OCR engine, but have not been run end to end with real model inference. No accuracy benchmark has been run by this project. The vendor reports about 70% word accuracy for Marathi and 78% for Hindi handwriting, so every result is a draft that a person must review.
 
-## Planned architecture
+**Model licence (important):** the demo uses the gated `bodhan-ai/indic-ocr` model (Indic Open Model License v1.0). Hosting it as a service that other people or companies call needs written approval from Bodhan AI. That approval has been requested and **not yet received**, so the demo is for testing and evaluation only, not for a production client service. See [NOTICE](NOTICE).
+
+**Not for confidential documents:** the demo Space is public. Do not upload private or personal documents.
+
+## Planned architecture (target design, not yet complete)
 
 - **PHP API:** plain/core PHP; no Laravel; the only public client API boundary.
 - **Python OCR worker:** Bodhan AI IndicOCR for layout detection and text recognition, hosted temporarily on Hugging Face Spaces.
@@ -50,6 +54,6 @@ See [Architecture](docs/architecture.md), [API contract](docs/api-contract.md), 
 
 The Hugging Face deployment guide documents the temporary hosting boundary, Windows compatibility requirements, secrets, model-runtime release gates, and client acceptance checks. It does not claim that live model inference or production deployment has already been verified.
 
-## License
+## License and credits
 
-Private project. No open-source license has been selected.
+Proprietary, all rights reserved (see [LICENSE](LICENSE)). Built with IndicOCR from Bodhan AI / AI4Bharat. See [NOTICE](NOTICE).
