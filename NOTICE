@@ -1,0 +1,9 @@
+Handwritten to Digital Text Converter (DocuMind)
+Copyright 2026 Aish-369. All rights reserved (see LICENSE).
+
+Third-party model (not part of this repository; downloaded separately):
+Built with IndicOCR from Bodhan AI / AI4Bharat
+(https://huggingface.co/bodhan-ai/indic-ocr), distributed under the Indic Open
+Model License v1.0. The model is gated: you must accept its terms on Hugging Face.
+Hosting it as an API or service that other people or companies call directly
+requires written approval from Bodhan AI unless a stated exception applies.

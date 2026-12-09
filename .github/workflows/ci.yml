@@ -12,12 +12,15 @@ permissions:
 jobs:
   php-lint:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php-version: ["8.3", "8.5"]
     steps:
       - uses: actions/checkout@v4
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: "8.3"
+          php-version: ${{ matrix.php-version }}
           extensions: curl, fileinfo, mbstring
           coverage: none
       - name: Syntax check
@@ -40,9 +43,9 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: ocr-service/requirements.txt
+          cache-dependency-path: ocr-service/requirements-dev.txt
       - name: Install dependencies
-        run: python -m pip install -r requirements.txt
+        run: python -m pip install -r requirements-dev.txt
       - name: Run tests
         env:
           OCR_WORKER_TOKEN: ci-test-token

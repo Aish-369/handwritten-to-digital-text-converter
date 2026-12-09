@@ -1,5 +1,6 @@
 """Input and output safety helpers used by app.py."""
 import html
+import os
 import re
 import tempfile
 from pathlib import Path
@@ -9,6 +10,7 @@ from PIL import Image, ImageOps
 from notes_style import parse_notes, table_html
 
 MAX_SIDE = 3000
+MAX_FILE_BYTES = 25 * 2**20  # reject huge uploads before decoding
 # characters that are not allowed inside DOCX (XML) files
 CONTROL = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff￾￿]")
 
@@ -20,6 +22,8 @@ def clean_text(text):
 
 def prepare_image(path):
     """Apply camera rotation, flatten to RGB and limit very large photos."""
+    if os.path.getsize(path) > MAX_FILE_BYTES:
+        raise ValueError(f"The image is larger than {MAX_FILE_BYTES // 2**20} MB. Please upload a smaller photo.")
     with Image.open(path) as source:
         image = ImageOps.exif_transpose(source)
         if image.mode in ("RGBA", "LA", "P"):
